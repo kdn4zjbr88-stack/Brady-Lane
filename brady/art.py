@@ -13,7 +13,7 @@ import pygame
 from .model import BODY_COLORS, HAIR_COLORS, ONESIE_COLORS, Baby, Character
 
 SS = 3                      # supersampling factor
-CANVAS = (240, 350)         # sprite canvas in art units; feet sit near the bottom centre
+CANVAS = (330, 350)         # sprite canvas in art units; feet sit near the bottom centre
 FEET_Y = 338
 _cache: dict = {}
 
@@ -116,12 +116,12 @@ def _leg_pose(frame, side):
     return max(0.0, math.sin(ph)) * 9, math.cos(ph) * 4
 
 
-def _legs(pen, skin, hip_x, hip_y, frame, shoe=(60, 60, 70)):
+def _legs(pen, skin, hip_x, hip_y, frame, shoe=(60, 60, 70), thick=17):
     for side in (-1, 1):
         lift, dx = _leg_pose(frame, side)
         x = side * hip_x + dx
         top, bottom = hip_y, -12 - lift
-        pen.capsule(shade(skin, 0.9), x, (top + bottom) / 2, 17, bottom - top + 8, steps=8)
+        pen.capsule(shade(skin, 0.9), x, (top + bottom) / 2, thick, bottom - top + 8, steps=8)
         pen.blob(shoe, x + side * 5, -10 - lift, 34, 16, steps=8, dark=0.6, light=1.4)
         pen.ellipse(shade(shoe, 1.6), x + side * 5, -4 - lift, 30, 4)
 
@@ -213,6 +213,19 @@ def _accessory(pen, kind, top, hair, fx=0, fy=0, neck=0):
         for x, y, r in ((-22, -24, 20), (0, -32, 24), (22, -24, 20)):
             pen.blob((250, 250, 250), x, top + y, r * 2, r * 2, steps=8, dark=0.85, light=1.0)
         pen.rrect((240, 240, 240), 0, top - 2, 70, 16, 4)
+    elif kind == "army":
+        pen.blob((85, 100, 60), 0, top - 2, 104, 58, steps=10, light=1.2)
+        pen.ellipse((70, 82, 48), 0, top + 20, 116, 14)
+        for i in range(6):
+            pen.circle((100, 115, 70) if i % 2 else (70, 82, 48), -30 + i * 12, top - 6 + (i % 3) * 5, 5)
+    elif kind == "aviators":
+        for side in (-1, 1):
+            pen.poly((200, 160, 60), [(fx + side * 6, fy - 9), (fx + side * 28, fy - 9), (fx + side * 26, fy + 6),
+                                      (fx + side * 16, fy + 12), (fx + side * 7, fy + 4)])
+            pen.poly((40, 60, 80), [(fx + side * 8, fy - 7), (fx + side * 26, fy - 7), (fx + side * 24, fy + 5),
+                                    (fx + side * 16, fy + 10), (fx + side * 9, fy + 3)])
+            pen.alpha_ellipse((255, 255, 255, 70), fx + side * 14, fy - 3, 7, 3)
+        pen.rrect((200, 160, 60), fx, fy - 8, 12, 3, 1)
     elif kind == "hardhat":
         pen.blob((245, 200, 50), 0, top - 8, 96, 54, steps=10, light=1.25)
         pen.ellipse((215, 170, 35), 0, top + 12, 112, 14)
@@ -230,7 +243,38 @@ def _accessory(pen, kind, top, hair, fx=0, fy=0, neck=0):
         pen.circle((220, 80, 130), 0, top, 6)
 
 
-def _paint_character(look: Character, k, mood, tired, belly, frame, piercings):
+def _arms(pen, skin, sx, sy, muscle, reach=1.0):
+    """Flexing arms (only drawn once you've built some muscle)."""
+    big = 1 + 0.25 * (muscle - 2)
+    r = reach
+    for side in (-1, 1):
+        x0 = side * sx
+        pen.capsule(shade(skin, 0.92), x0 + side * 22 * r, sy + 4, 44 * r, 20 * big, steps=6)    # upper arm
+        pen.blob(skin, x0 + side * 26 * r, sy - 4, 34 * big, 26 * big, steps=8, light=1.2)       # bicep
+        pen.capsule(shade(skin, 0.9), x0 + side * 44 * r, sy - 22, 17 * big, 44, steps=6)        # forearm
+        pen.blob(shade(skin, 0.95), x0 + side * 44 * r, sy - 46, 22 * big, 20 * big, steps=6)     # fist
+        if muscle >= 3:
+            pen.stroke(mix(skin, (110, 80, 170), 0.45), [(x0 + side * 14 * r, sy + 2), (x0 + side * 28 * r, sy - 2),
+                                                         (x0 + side * 42 * r, sy - 14)], 2)
+
+
+def _veins(pen, skin, x0, y_top, y_bot, half_w, muscle):
+    col = mix(skin, (110, 80, 170), 0.42)
+    n = 2 if muscle == 2 else 4
+    for i in range(n):
+        side = -1 if i % 2 else 1
+        x = x0 + side * half_w * (0.35 + 0.12 * (i // 2))
+        pts = []
+        steps = 7
+        for j in range(steps + 1):
+            t = j / steps
+            pts.append((x + math.sin(t * 5 + i) * 4, y_top + (y_bot - y_top) * t))
+        pen.stroke(col, pts, 2.6 if muscle >= 3 else 2)
+        mid = pts[steps // 2]
+        pen.stroke(col, [mid, (mid[0] + side * 9, mid[1] - 12)], 1.8)
+
+
+def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, fat=0, muscle=0):
     w, h = CANVAS
     surf = pygame.Surface((round(w * k), round(h * k)), pygame.SRCALPHA)
     pen = Pen(surf, k)
@@ -239,15 +283,24 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings):
     seed = hash((look.kind, look.body_color, look.hair_color, look.name))
     pierce = set(piercings) | ({"Ear", "Eyebrow", "Lip", "Intimate"} if look.accessory == "studs" else set())
 
+    wide = 1 + 0.13 * fat
+    thick = 17 + fat * 2 + muscle * 3
     if look.kind == "penis":
-        _legs(pen, skin, 22, -64, frame)
+        sw = 76 * wide + muscle * 4
+        if muscle >= 2:
+            _arms(pen, skin, sw / 2 - 6, -172, muscle)
+        _legs(pen, skin, 22 + fat * 2, -64, frame, thick=thick)
         for side in (-1, 1):
-            pen.blob(shade(skin, 0.92), side * 34, -84, 82, 76)
-        _hair(pen, hair, 0, -110, 120, 26, seed)
-        pen.capsule(skin, 0, -150, 76, 168)
+            pen.blob(shade(skin, 0.92), side * 34 * wide, -84, 82 * wide, 76 * wide)
+        _hair(pen, hair, 0, -110, 120 * wide, 26, seed)
+        pen.capsule(skin, 0, -150, sw, 168)
+        if fat >= 2:                                       # a little pot belly
+            pen.blob(shade(skin, 1.02), 0, -106, sw + 8 * (fat - 1), 44 + 8 * fat, steps=12, light=1.12)
+        if muscle >= 2:
+            _veins(pen, skin, 0, -196, -96, sw / 2, muscle)
         tip = mix(skin, (205, 110, 125), 0.28)
-        pen.alpha_ellipse((0, 0, 0, 40), 0, -199, 80, 18)
-        pen.blob(tip, 0, -228, 96, 78)
+        pen.alpha_ellipse((0, 0, 0, 40), 0, -199, 80 * wide, 18)
+        pen.blob(tip, 0, -228, 96 * (1 + 0.07 * fat), 78)
         pen.alpha_ellipse((255, 255, 255, 40), -6, -250, 40, 14)
         fx, fy = 0, -150
         _face(pen, skin, hair, fx, fy, mood, tired)
@@ -255,9 +308,16 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings):
                  "Tongue": (0, fy + 26), "Intimate": (0, -264)}
         top = -266
     else:
-        bw = 168 + belly * 14
-        _legs(pen, skin, 30, -70, frame)
+        bw = (168 + belly * 14) * wide + muscle * 4
+        if muscle >= 2:
+            _arms(pen, skin, bw / 2 - 12, -150, muscle, reach=1.3)
+        _legs(pen, skin, 30 + fat * 3, -70, frame, thick=thick)
+        if fat >= 2:                                       # love handles
+            for side in (-1, 1):
+                pen.blob(shade(skin, 0.97), side * (bw / 2 - 8), -112, 46 + 10 * fat, 84, steps=10)
         pen.blob(skin, 0, -162, bw, 222)
+        if muscle >= 2:
+            _veins(pen, skin, 0, -150, -80, bw / 2 + 10, muscle)
         _hair(pen, hair, 0, -262, 118, 30, seed)
         if belly:
             bump_w, bump_h = 118 + belly * 22, 92 + belly * 18
@@ -272,6 +332,8 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings):
         pen.alpha_ellipse((255, 255, 255, 50), -lab_w * 0.18, lab_cy - lab_h * 0.25, lab_w * 0.2, lab_h * 0.3)
         fx, fy = 0, -210
         _face(pen, skin, hair, fx, fy, mood, tired)
+        if fat >= 2:                                       # double chin
+            pen.alpha_ellipse((0, 0, 0, 22), fx, fy + 40, 54, 14)
         spots = {"Ear": (-bw / 2 + 12, fy + 4), "Eyebrow": (28, fy - 17), "Lip": (12, fy + 30),
                  "Tongue": (0, fy + 26), "Intimate": (0, lab_cy - lab_h / 2 + 2)}
         top = -272
@@ -316,13 +378,14 @@ def draw_shadow(surf, feet, w):
 
 
 def draw_character(surf, look: Character, feet, scale=1.0, mood=70, energy=80, hygiene=80,
-                   infected=False, ticks=0, piercings=(), belly=0, frame=-1, shadow=True, bob=True):
+                   infected=False, ticks=0, piercings=(), belly=0, frame=-1, shadow=True, bob=True, fat=0, muscle=0):
     """Draw a mascot standing with its feet at `feet`. frame: -1 idle, 0-3 walk cycle."""
     scale = round(scale, 2)
     mb, tired = _mood_bucket(mood), energy < 25
     key = ("c", look.kind, look.body_color, look.hair_color, look.accessory, look.name,
-           scale, mb, tired, belly, frame, tuple(sorted(piercings)))
-    sprite = _scaled(key, lambda k: _paint_character(look, k, mb, tired, belly, frame, piercings), scale)
+           scale, mb, tired, belly, frame, tuple(sorted(piercings)), fat, muscle)
+    sprite = _scaled(key, lambda k: _paint_character(look, k, mb, tired, belly, frame, piercings, fat, muscle),
+                     scale)
     x, y = feet
     if shadow:
         draw_shadow(surf, feet, 120 * scale)

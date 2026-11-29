@@ -162,7 +162,7 @@ def _door_rect(b: Building):
 
 
 def window_rects(b: Building):
-    if b.key == "ballpark":
+    if b.key in ("ballpark", "base"):
         return []
     roof, face = _layout(b)
     door = _door_rect(b).inflate(70, 30)
@@ -215,9 +215,41 @@ def _stadium(s, b: Building):
 STADIUM_LIGHTS = []
 
 
+def _fort(s, b: Building):
+    r = b.rect
+    soft_shadow(s, r, (10, 12), 70, 8, 2)
+    pygame.draw.rect(s, (190, 175, 130), r, border_radius=6)
+    noise(s, r, (190, 175, 130), 0.06, r.w * r.h // 40, random.Random(11), (0.6, 1.6))
+    run = pygame.Rect(r.x + 40, r.bottom - 150, r.w - 80, 70)                  # runway
+    pygame.draw.rect(s, (70, 72, 78), run, border_radius=6)
+    for x in range(run.x + 20, run.right - 30, 60):
+        pygame.draw.rect(s, (235, 235, 235), (x, run.centery - 3, 32, 6))
+    jet = pygame.Rect(run.x + 70, run.y - 60, 360, 200)
+    paint_furniture(s, "jet", jet.inflate(-120, -60).move(0, 40), random.Random(1))
+    for i in range(3):                                                         # barracks
+        bk = pygame.Rect(r.right - 420 + i * 135, r.y + 90, 120, 150)
+        soft_shadow(s, bk, (6, 8), 60, 6, 1)
+        grad(s, bk, (110, 120, 80), (80, 90, 60), 6)
+        grad(s, (bk.x, bk.y, bk.w, 30), (90, 100, 66), (70, 78, 50), 6)
+    gate = pygame.Rect(r.centerx - 80, r.y - 6, 160, 50)
+    soft_shadow(s, gate, (4, 6), 70, 8, 2)
+    grad(s, gate, (85, 95, 60), (60, 68, 42), 8)
+    t = font(18).render("FORT GENITOPIA", True, (245, 240, 210))
+    s.blit(t, t.get_rect(center=gate.center))
+    paint_furniture(s, "flagpole", pygame.Rect(r.x + 60, r.y + 40, 20, 140), random.Random(2))
+    for x in range(r.x, r.right, 14):                                          # fence
+        pygame.draw.line(s, (120, 120, 125), (x, r.y), (x, r.y + 14), 2)
+        pygame.draw.line(s, (120, 120, 125), (x, r.bottom - 14), (x, r.bottom), 2)
+    pygame.draw.line(s, (140, 140, 145), (r.x, r.y + 4), (r.centerx - 80, r.y + 4), 2)
+    pygame.draw.line(s, (140, 140, 145), (r.centerx + 80, r.y + 4), (r.right, r.y + 4), 2)
+    pygame.draw.rect(s, (130, 130, 135), r, 3, border_radius=6)
+
+
 def _building(s, b: Building):
     if b.key == "ballpark":
         return _stadium(s, b)
+    if b.key == "base":
+        return _fort(s, b)
     r = b.rect
     soft_shadow(s, r, (12, 14), 80, 8)
     roof_r, face = _layout(b)
@@ -256,6 +288,14 @@ def _building(s, b: Building):
             col = b.awning if (i // 14) % 2 == 0 else (245, 240, 235)
             grad(s, (aw.x + i, aw.y, 14, aw.h), shade(col, 1.1), shade(col, 0.8))
         alpha_rect(s, (0, 0, 0, 60), (aw.x, aw.bottom, aw.w, 6))
+    if b.key == "university":                   # columns and a clock
+        for i in range(6):
+            cx_ = face.x + 50 + i * (face.w - 100) // 5
+            grad(s, (cx_ - 10, face.y + 10, 20, face.h - 30), (245, 240, 230), (205, 198, 185), horizontal=True)
+        pygame.draw.circle(s, (245, 240, 230), (roof_r.centerx, roof_r.centery - 20), 26)
+        pygame.draw.circle(s, (60, 60, 66), (roof_r.centerx, roof_r.centery - 20), 26, 3)
+        pygame.draw.line(s, (40, 40, 44), (roof_r.centerx, roof_r.centery - 20), (roof_r.centerx, roof_r.centery - 38), 3)
+        pygame.draw.line(s, (40, 40, 44), (roof_r.centerx, roof_r.centery - 20), (roof_r.centerx + 12, roof_r.centery - 20), 3)
     if b.key == "chapel":                       # little bell tower with a heart on top
         tower = pygame.Rect(r.centerx - 30, roof_r.y - 6, 60, roof_r.h)
         grad(s, tower, (250, 248, 242), (210, 205, 195), 6)
@@ -265,7 +305,7 @@ def _building(s, b: Building):
         pygame.draw.polygon(s, (225, 70, 110), [(tower.centerx - 13, tower.y - 53), (tower.centerx + 13, tower.y - 53), (tower.centerx, tower.y - 38)])
         pygame.draw.circle(s, (220, 190, 100), (tower.centerx, tower.centery + 6), 12)
     sign = pygame.Rect(0, 0, min(r.w - 30, 30 + len(b.name) * 13), 30)
-    sign.center = roof_r.center if b.key != "chapel" else (roof_r.centerx, roof_r.bottom - 22)
+    sign.center = roof_r.center if b.key not in ("chapel", "university") else (roof_r.centerx, roof_r.bottom - 22)
     soft_shadow(s, sign, (3, 4), 70, 8, 2)
     grad(s, sign, (45, 40, 50), (25, 22, 30), 8)
     t = font(18).render(b.name, True, (250, 245, 235))
@@ -442,6 +482,13 @@ def _floor(s, room: Room, rng):
         for x in range(0, w, 60):
             alpha_rect(s, (255, 255, 255, 14) if (x // 60) % 2 else (0, 0, 0, 10), (x, 0, 60, h))
         noise(s, (0, 0, w, h), (80, 150, 75), 0.08, w * h // 40, rng, (0.5, 1.4))
+    elif kind == "concrete":
+        s.fill((150, 150, 140))
+        noise(s, (0, 0, w, h), (150, 150, 140), 0.06, w * h // 25, rng, (0.5, 1.6))
+        for x in range(0, w, 160):
+            pygame.draw.line(s, (130, 130, 120), (x, 0), (x, h), 2)
+        for y in range(0, h, 160):
+            pygame.draw.line(s, (130, 130, 120), (0, y), (w, y), 2)
     elif kind == "casino":
         s.fill((95, 20, 40))
         for y in range(0, h, 40):
@@ -808,6 +855,55 @@ def paint_furniture(s, kind, r, rng):
         grad(s, r.inflate(-24, -40).move(0, 10), (30, 30, 34), (20, 20, 24), 6)
         grad(s, (r.x + 10, r.y + 6, r.w - 20, 20), (90, 95, 105), (60, 62, 70), 6)
         pygame.draw.rect(s, (90, 200, 120), (r.centerx - 14, r.y + 11, 28, 8), border_radius=2)
+    elif kind == "armydesk":
+        grad(s, r, (95, 105, 70), (65, 72, 48), 6)
+        grad(s, (r.x, r.y, r.w, 16), (120, 130, 90), (90, 100, 66), 6)
+        t = font(12).render("RECRUITING · UNCLE GENITOPIA WANTS YOU", True, (240, 230, 190))
+        s.blit(t, t.get_rect(center=(r.centerx, r.centery + 8)))
+    elif kind == "range":
+        grad(s, r, (190, 170, 120), (160, 140, 95), 6)
+        for i in range(6):
+            lane = pygame.Rect(r.x + 10 + i * (r.w - 20) // 6, r.y + 10, (r.w - 20) // 6 - 8, r.h - 30)
+            grad(s, lane, (210, 195, 150), (180, 165, 120), 4)
+            c = (lane.centerx, lane.y + 34)
+            for rad, col in ((22, (250, 250, 250)), (16, (220, 40, 50)), (10, (250, 250, 250)), (5, (220, 40, 50))):
+                pygame.draw.circle(s, col, c, rad)
+        grad(s, (r.x, r.bottom - 20, r.w, 20), (120, 110, 80), (90, 82, 60), 4)
+    elif kind == "jet":
+        cx, cy = r.centerx, r.centery
+        body = [(cx - 190, cy), (cx - 120, cy - 22), (cx + 150, cy - 18), (cx + 200, cy), (cx + 150, cy + 18), (cx - 120, cy + 22)]
+        alpha_ellipse(s, (0, 0, 0, 60), (cx - 180, cy + 40, 380, 50))
+        pygame.draw.polygon(s, (140, 150, 160), [(cx - 20, cy - 18), (cx + 60, cy - 120), (cx + 100, cy - 120), (cx + 70, cy - 18)])
+        pygame.draw.polygon(s, (140, 150, 160), [(cx - 20, cy + 18), (cx + 60, cy + 120), (cx + 100, cy + 120), (cx + 70, cy + 18)])
+        pygame.draw.polygon(s, (160, 170, 180), body)
+        pygame.draw.polygon(s, (130, 140, 150), [(cx + 140, cy - 16), (cx + 175, cy - 60), (cx + 195, cy - 60), (cx + 185, cy - 8)])
+        pygame.draw.ellipse(s, (60, 120, 170), (cx - 150, cy - 12, 60, 24))
+        pygame.draw.ellipse(s, (150, 200, 235), (cx - 140, cy - 8, 22, 8))
+        t = font(14).render("GENITOPIA AIR FORCE", True, (60, 70, 80))
+        s.blit(t, t.get_rect(center=(cx + 20, cy)))
+    elif kind == "crates":
+        for i in range(3):
+            cr = pygame.Rect(r.x + (i % 2) * r.w // 2, r.y + (i // 2) * r.h // 2, r.w // 2 - 4, r.h // 2 - 4)
+            grad(s, cr, (150, 120, 75), (110, 85, 50), 4)
+            pygame.draw.line(s, (90, 70, 40), cr.topleft, cr.bottomright, 3)
+            pygame.draw.line(s, (90, 70, 40), cr.topright, cr.bottomleft, 3)
+    elif kind == "flagpole":
+        pygame.draw.rect(s, (180, 180, 190), (r.centerx - 2, r.y, 4, r.h))
+        grad(s, (r.centerx + 2, r.y + 4, 60, 36), (60, 110, 200), (40, 80, 160))
+        pygame.draw.rect(s, (220, 60, 80), (r.centerx + 2, r.y + 26, 60, 6))
+    elif kind == "chalkboard":
+        grad(s, r, (40, 70, 55), (30, 55, 42), 4)
+        pygame.draw.rect(s, (150, 110, 70), r, 4, border_radius=4)
+        t = font(15, False).render("Lift > Drag   ·   Profit = Revenue - Costs   ·   Wrap it up!", True, (235, 235, 220))
+        s.blit(t, t.get_rect(center=r.center))
+    elif kind == "podium":
+        grad(s, r, (130, 90, 55), (90, 60, 36), 8)
+        grad(s, (r.x, r.y, r.w, 12), (160, 115, 75), (120, 82, 50), 6)
+        pygame.draw.circle(s, (220, 190, 100), (r.centerx, r.centery + 6), 9)
+    elif kind == "desk_small":
+        grad(s, r, (170, 130, 90), (130, 95, 62), 6)
+        pygame.draw.rect(s, (240, 240, 235), (r.x + 20, r.y + 12, 34, 24), border_radius=2)
+        pygame.draw.line(s, (60, 60, 200), (r.x + 70, r.y + 14), (r.x + 100, r.y + 34), 3)
     elif kind == "slotmachine":
         grad(s, r, (200, 40, 70), (130, 20, 45), 10)
         grad(s, (r.x + 6, r.y + 6, r.w - 12, 20), (250, 210, 90), (200, 150, 40), 6)

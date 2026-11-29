@@ -87,10 +87,12 @@ def _spot(key, rect, title, pad=55, npc="", upgrade=""):
 
 
 # ---- town -------------------------------------------------------------------
-TOWN_SIZE = (3500, 2500)
-ROADS = [Rect(0, 760, 3500, 120), Rect(0, 1640, 3500, 120), Rect(1240, 0, 120, 2500), Rect(2640, 0, 120, 2500)]
+TOWN_SIZE = (3500, 3300)
+ROADS = [Rect(0, 760, 3500, 120), Rect(0, 1640, 3500, 120), Rect(0, 2540, 3500, 120),
+         Rect(1240, 0, 120, 3300), Rect(2640, 0, 120, 3300)]
 SIDEWALKS = [Rect(0, 732, 3500, 28), Rect(0, 880, 3500, 28), Rect(0, 1612, 3500, 28), Rect(0, 1760, 3500, 28),
-             Rect(1212, 0, 28, 2500), Rect(1360, 0, 28, 2500), Rect(2612, 0, 28, 2500), Rect(2760, 0, 28, 2500)]
+             Rect(0, 2512, 3500, 28), Rect(0, 2660, 3500, 28),
+             Rect(1212, 0, 28, 3300), Rect(1360, 0, 28, 3300), Rect(2612, 0, 28, 3300), Rect(2760, 0, 28, 3300)]
 
 BUILDINGS = [
     Building("home", "Home", Rect(200, 300, 360, 320), (200, 170, 140), (120, 70, 60), "bottom"),
@@ -107,6 +109,8 @@ BUILDINGS = [
     Building("ballpark", "Ballers Stadium", Rect(420, 1880, 700, 520), (205, 200, 190), (40, 90, 160), "top"),
     Building("hardware", "Screw & Nail", Rect(1880, 1880, 380, 280), (190, 160, 120), (210, 110, 40), "top",
              (230, 120, 40)),
+    Building("university", "Genitopia University", Rect(260, 2780, 680, 420), (175, 80, 65), (60, 110, 95), "top"),
+    Building("base", "Fort Genitopia", Rect(1480, 2760, 1060, 480), (150, 140, 110), (80, 95, 60), "top"),
     Building("casino", "Big Balls Casino", Rect(1440, 1880, 380, 300), (60, 20, 40), (210, 170, 60), "top",
              (200, 30, 60)),
     Building("jeweler", "Rock Solid", Rect(2840, 380, 280, 240), (70, 68, 90), (200, 160, 60), "bottom",
@@ -126,11 +130,13 @@ TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (2480, 260), (1140, 6
          (120, 1500), (700, 1460), (1150, 1120), (1420, 1560), (1920, 1580), (2520, 1580),
          (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1640, 2380),
          (2460, 1960), (2440, 2380), (1180, 2300), (3460, 160), (2860, 690), (3440, 690), (2860, 1500),
-         (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420)]
+         (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420), (120, 2800), (120, 3200), (1100, 2780),
+         (1100, 3200), (2800, 2800), (3100, 2900), (3400, 3150), (2900, 3200)]
 FOUNTAIN = (1660, 1500, 70)       # x, y, radius
 BENCHES = [(1560, 1430), (1760, 1430), (640, 922)]
 LAMPS = ([(x, 730) for x in range(160, 3500, 320)] + [(x, 910) for x in range(320, 3500, 320)]
-         + [(x, 1610) for x in range(160, 3500, 320)] + [(x, 1790) for x in range(320, 3500, 320)])
+         + [(x, 1610) for x in range(160, 3500, 320)] + [(x, 1790) for x in range(320, 3500, 320)]
+         + [(x, 2510) for x in range(160, 3500, 320)] + [(x, 2690) for x in range(320, 3500, 320)])
 FLOWERBEDS = [Rect(220, 630, 90, 22), Rect(450, 630, 90, 22), Rect(2040, 630, 80, 22),
               Rect(2220, 630, 80, 22), Rect(1520, 972, 90, 22), Rect(1730, 972, 90, 22),
               Rect(1900, 1852, 90, 22), Rect(2150, 1852, 90, 22), Rect(2860, 630, 80, 22),
@@ -319,6 +325,33 @@ def _chapel():
     ], [_spot("chapel", altar, "Genitopia Chapel", 60, npc="reverend")])
 
 
+def _base():
+    desk, rng_, jet = Rect(120, 150, 260, 70), Rect(520, 70, 720, 150), Rect(800, 430, 420, 280)
+    return Room("base", "Fort Genitopia", (1300, 800), "concrete", (120, 125, 100), (650, 740), [
+        Furniture(desk, "armydesk", occlude=True),
+        Furniture(rng_, "range"),
+        Furniture(jet, "jet"),
+        F(120, 560, 170, 120, "crates"),
+        F(330, 600, 120, 80, "crates"),
+        F(60, 70, 20, 120, "flagpole", solid=False),
+    ], [
+        _spot("recruit", desk, "Recruiting desk", 55, npc="sarge"),
+        Hotspot("range", Rect(520, 220, 720, 90), "Shooting range"),
+        _spot("jet", jet, "Fighter jet", 45, npc="ace"),
+    ])
+
+
+def _university():
+    podium = Rect(450, 140, 100, 60)
+    desks = [F(x, y, 130, 50, "desk_small") for y in (300, 400, 500) for x in (140, 320, 550, 730)]
+    return Room("university", "Lecture Hall", (1000, 700), "wood", (225, 215, 195), (500, 640), [
+        F(300, 10, 400, 60, "chalkboard", solid=False),
+        Furniture(podium, "podium", occlude=True),
+        *desks,
+        F(880, 600, 44, 44, "plant"),
+    ], [_spot("class", podium, "Genitopia University", 70, npc="professor")])
+
+
 def _casino():
     slots = Rect(70, 70, 640, 90)
     bj, roul, book = Rect(160, 300, 260, 140), Rect(600, 300, 320, 140), Rect(860, 540, 200, 70)
@@ -359,7 +392,7 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym(), _casino())}
+    _chapel(), _gym(), _casino(), _base(), _university())}
 for _room in ROOMS.values():
     w, h = _room.size
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

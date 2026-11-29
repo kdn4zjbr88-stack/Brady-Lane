@@ -357,3 +357,100 @@ def test_threesome_invite_flow():
     assert app.popup.title.startswith("You,")
     app.choose(0)                     # condoms for everyone
     assert gs.condoms == 2 and gs.date is None
+
+
+def test_cook_shift_kitchen_minigame():
+    from brady import jobs
+    app = new_app()
+    gs = app.gs
+    jobs.apply(gs, "cook")
+    app.warp("diner")
+    stand_on(app, "eat")
+    labels = [o.label for o in app.active_popup().options]
+    app.choose([i for i, l in enumerate(labels) if l.startswith("Work a shift")][0])
+    assert app.scene == "kitchen"
+    app.next_order = 0
+    app.update_kitchen()
+    order = app.orders[0]
+    for item in order["items"]:
+        app.kitchen_add(__import__("brady.ui_work", fromlist=["MENU"]).MENU.index(item))
+    app.kitchen_serve(0)
+    assert app.served == 1 and app.tips > 0
+    app.frame([])
+    money = gs.money
+    app.shift_t0 -= 100_000
+    app.update_kitchen()
+    assert app.scene == "world" and gs.money > money and gs.shifts == 1
+
+
+def test_range_and_flight_practice_and_pilot_shift():
+    from brady import jobs
+    app = new_app()
+    gs = app.gs
+    app.warp("base")
+    app.frame([])
+    stand_on(app, "range")
+    app.choose(0)
+    assert app.scene == "range" and app.shift_practice
+    app.next_target = 0
+    app.update_range()
+    t = app.targets[0]
+    app.shoot((t["x"], t["y"]))
+    assert app.hits == 1 and app.score_pts == 10
+    app.frame([])
+    app.shift_t0 -= 100_000
+    app.update_range()
+    assert app.scene == "world"
+    gs.degrees.append("Aviation")
+    jobs.apply(gs, "pilot")
+    gs.slot, gs.energy = 0, 100
+    stand_on(app, "jet")
+    app.choose(0)
+    assert app.scene == "flight" and not app.shift_practice
+    for _ in range(40):
+        app.update_flight()
+    app.frame([])
+    money = gs.money
+    app.shift_t0 -= 100_000
+    app.update_flight()
+    assert app.scene == "world" and gs.money > money
+
+
+def test_university_class_with_pop_quiz():
+    app = new_app()
+    gs = app.gs
+    gs.money = 1000
+    app.warp("university")
+    app.frame([])
+    stand_on(app, "class")
+    app.choose(0)                                         # enroll in Business
+    assert gs.major == "Business"
+    stand_on(app, "class")
+    app.choose(0)                                         # attend -> quiz
+    assert app.popup.title == "Pop quiz!"
+    app.choose(0)
+    assert gs.credits >= 1
+
+
+def test_partner_at_home_and_texts_app():
+    from brady import npcs, relationships as rel
+    app = new_app()
+    gs = app.gs
+    gs.affection["jaz"] = 90
+    rel.ask_out(gs, npcs.NPC_BY_KEY["jaz"])
+    rel.move_in(gs, npcs.NPC_BY_KEY["jaz"])
+    gs.slot = 2
+    app.warp("home")
+    app.frame([])
+    stand_on(app, "partner")
+    labels = [o.label for o in app.active_popup().options]
+    assert "Kiss" in labels and "Go to bed together" in labels
+    app.choose(labels.index("Go to bed together"))
+    stand_on(app, "sleep")
+    assert app.active_popup().title.startswith("Get frisky with Jaz")
+    app.phone_open, app.phone_tab = True, "texts"
+    app.frame([])
+    send = app.phone_buttons()[("send", "miss")]
+    app.click_phone(send.rect.center)
+    assert gs.texts and gs.texts[-1][0] == "them"
+    app.frame([])

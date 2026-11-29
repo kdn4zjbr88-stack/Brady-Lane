@@ -16,13 +16,15 @@ class Job:
     min_charm: int
     effects: dict
     perk: str
+    degree: str = ""        # university degree needed to get hired
+    minigame: str = ""      # work shifts are played as a mini-game (scene name)
 
 
 JOBS = {
     "office": Job("office", "Office assistant", "office", 60, (0, 1), 0,
                   {"energy": -18, "mood": -6, "hygiene": -6}, "Steady pay"),
     "cook": Job("cook", "Line cook", "diner", 50, (0, 1, 2), 0,
-                {"energy": -16, "hygiene": -16, "fullness": 25}, "Free meal every shift"),
+                {"energy": -16, "hygiene": -16, "fullness": 25}, "Free meal every shift", minigame="kitchen"),
     "clerk": Job("clerk", "Pharmacy clerk", "pharmacy", 55, (0, 1), 25,
                  {"energy": -12, "mood": -3}, "A free condom every shift"),
     "apprentice": Job("apprentice", "Piercing apprentice", "studio", 40, (0, 1, 2), 30,
@@ -35,6 +37,14 @@ JOBS = {
                   {"energy": -16, "mood": 2}, "Tips from big winners"),
     "concessions": Job("concessions", "Stadium concessions", "ballpark", 45, (0, 1, 2), 0,
                        {"energy": -16, "hygiene": -10}, "Bonus pay on game days"),
+    "soldier": Job("soldier", "Soldier", "base", 70, (0, 1), 0,
+                   {"energy": -22, "hygiene": -20, "mood": 2}, "Range practice builds muscle", minigame="range"),
+    "pilot": Job("pilot", "Air Force pilot", "base", 130, (0, 1), 0,
+                 {"energy": -16, "mood": 8}, "You fly a jet. Every day.", degree="Aviation", minigame="flight"),
+    "manager": Job("manager", "Office manager", "office", 110, (0, 1), 0,
+                   {"energy": -14, "mood": -2}, "Corner office", degree="Business"),
+    "nurse": Job("nurse", "Nurse", "clinic", 105, (0, 1, 2), 0,
+                 {"energy": -18, "hygiene": -8, "mood": 4}, "Free STI checkups", degree="Nursing"),
 }
 RAISE_EVERY = 6
 RAISE = 10
@@ -49,6 +59,8 @@ def apply(gs, key: str) -> str | None:
     job = JOBS[key]
     if gs.job == key:
         return "You already work here."
+    if job.degree and job.degree not in gs.degrees:
+        return f"You need a {job.degree} degree from Genitopia University for this job."
     if gs.charm < job.min_charm:
         return f"\"We'll call you.\" (Needs charm {job.min_charm}, you have {gs.charm}. Shower? Piercing?)"
     old = JOBS[gs.job].title if gs.job else None
@@ -57,7 +69,20 @@ def apply(gs, key: str) -> str | None:
     return None
 
 
-def work(gs) -> str | None:
+def can_work(gs) -> str | None:
+    if not gs.job:
+        return "You don't have a job. Ask around town!"
+    job = JOBS[gs.job]
+    if gs.slot not in job.slots:
+        hours = ", ".join(("Morning", "Afternoon", "Evening", "Night")[s] for s in job.slots)
+        return f"Your shifts are: {hours}."
+    if gs.energy < 18:
+        return "Too tired to work."
+    return None
+
+
+def work(gs, performance: float | None = None) -> str | None:
+    """performance (0..1) comes from the job's mini-game, when it has one."""
     if not gs.job:
         return "You don't have a job. Ask around town!"
     job = JOBS[gs.job]
@@ -89,6 +114,18 @@ def work(gs) -> str | None:
         extra = " +1 free condom."
     elif job.key == "cook":
         extra = " You ate on the job."
+        gs.fat = min(100, gs.fat + 2)
+    elif job.key == "soldier":
+        gs.muscle = min(100, gs.muscle + 5)
+        gs.fat = max(0, gs.fat - 3)
+    elif job.key == "nurse" and gs.infection:
+        gs.say(f"Dr. Ova spots your {gs.infection.lower()} on shift and treats it for free.")
+        gs.infection = None
+    if performance is not None:
+        bonus = int(pay * (performance - 0.5))
+        pay = max(int(pay * 0.4), pay + bonus)
+        grade = "outstanding" if performance > 0.8 else "solid" if performance > 0.5 else "rough"
+        extra += f" ({grade} shift: {'+' if bonus >= 0 else ''}${bonus} performance pay)"
     gs.money += pay
     gs.adjust(**job.effects)
     gs.shifts += 1

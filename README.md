@@ -45,6 +45,8 @@ Walk up to a door, furniture, a resident or an event and choices pop up.
 | Club Velvet | Evening only, no babies: drinks with Rocco, dancing, chatting people up. Job: bartender |
 | Ballers Stadium | Watch games, batting practice, play in games (Coach Rod). Job: concessions |
 | Screw & Nail | Home upgrades (Mandy) |
+| Genitopia University | Enroll in Business, Nursing or Aviation; classes with pop quizzes; graduate into better jobs (Professor Fallopia) |
+| Fort Genitopia | Military base: soldier and pilot jobs, shooting range, flight simulator (Sgt. Stiff, Captain Ace) |
 | Big Balls Casino | Afternoon to night: slots, blackjack with Lucky, roulette and a sportsbook. Job: card dealer |
 | Apartments | Your date's bedroom, unlocked when someone is expecting you |
 | Rock Solid Jewelers | Engagement rings and necklaces (Goldie) |
@@ -68,15 +70,32 @@ Talking raises affection. Then you can **Flirt** (a charm check, once a day), **
 
 Right after hooking up with anyone (a resident, a Spark match or someone from the club) you can ask them to be your **boyfriend/girlfriend**; chemistry and charm decide the answer. You can also ask a resident while chatting once they're at 65+ affection. Partners text you, miss you if you ignore them for 3 days, love gifts (double affection) and will dump you if they catch you cheating. Buy a ring at Rock Solid, wait at least 3 days together, reach 85+ affection and **propose**. Then get married at Genitopia Chapel: your spouse moves in (home in the evenings), chips in money every day, helps with the baby and halves your rent. Partners you met on Spark or at the club can be proposed to in the bedroom.
 
+## Texting
+
+When you're seeing someone, the phone gets a **Texts** app. Send a few texts a day; they reply right away in the daytime, and in the morning if they were asleep. "Come over tonight?" invites them to your bedroom.
+
 ## Moving in and threesomes
 
-Once you've been together 2+ days and they're at 75+ affection, ask your boyfriend/girlfriend to **move in** (while chatting, or in the bedroom). They're home in the evenings, split the rent, do chores and help with the baby and pets. Break up and they move out.
+Once you've been together 2+ days and they're at 75+ affection, ask your boyfriend/girlfriend to **move in** (while chatting, or in the bedroom). They say yes and live at your place: home every afternoon and night, where you can kiss, cuddle or head to bed together. They split the rent, do chores and help with the baby and pets. Break up and they move out.
 
 On any date you can **invite a third person** from your Spark matches. Both have to agree (wild and flirty types are more up for it). Condoms for everyone takes two; going without means double the STI and pregnancy risk. If you're seeing someone who isn't part of it, they're very likely to find out.
 
 ## Pets
 
 Adopt up to two pets at Nuts & Eggs and name them. They follow you around, need feeding and playtime (B), and keep your mood up when they're happy.
+
+## Work mini-games
+
+Some jobs are played, not just clicked. Your performance changes your pay:
+- **Line cook** (Bean's Diner): orders come in on tickets; build each tray (1-6) and serve it before the customer gives up. Fast service earns tips.
+- **Soldier** (Fort Genitopia): target practice on the range. Aim with the mouse, click to fire; bullseyes score 10. Builds muscle.
+- **Air Force pilot** (needs an Aviation degree): fly the jet through gold rings and dodge storm clouds, birds and balloons.
+
+Higher-paying jobs need a degree: office manager (Business), nurse (Nursing), pilot (Aviation).
+
+## Your body
+
+Burgers, hot dogs, tacos and snacks make you chubbier (wider body, belly, double chin; lower charm and stamina). Salads, cooking at home, dancing and exercise burn it off. Workouts at the gym or home gym and soldiering build muscle: flexing arms, then veins. Check yourself in the mirror.
 
 ## Jobs and bills
 

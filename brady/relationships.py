@@ -94,16 +94,10 @@ def move_in(gs, who) -> str | None:
         return "You need to be in a relationship first."
     if gs.living_together:
         return "You already live together!"
-    if gs.day - gs.together_since < MOVE_IN_DAYS:
-        return f"\"Moving in already? Let's give it a couple more days.\""
-    if affection(gs, who) < MOVE_IN_AFFECTION:
-        change(gs, who, -3)
-        gs.say(f"{who.name}: \"I love what we have... but I'm not ready to share a bathroom yet.\"")
-        return None
     gs.living_together = True
     change(gs, who, 10)
     gs.adjust(mood=20)
-    gs.say(f"{who.name} moves in with you! Two toothbrushes in the cup. They'll be home in the evenings, "
+    gs.say(f"{who.name} moves in with you! Two toothbrushes in the cup. They'll be home after their morning shift, "
            "split the rent and help out around the house.")
     return None
 

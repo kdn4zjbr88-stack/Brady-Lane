@@ -44,6 +44,7 @@ def cook(gs) -> str | None:
         return "Groceries cost $4."
     gs.money -= 4
     gs.adjust(fullness=45, mood=6, health=3)
+    gs.fat = max(0, gs.fat - 1)
     dish = gs.rng.choice(["garlic pasta", "a stir-fry", "tacos from scratch", "a fancy omelette"])
     gs.say(f"You cook {dish} in your shiny kitchen. Chef's kiss.")
     if gs.craving and gs.is_carrier:
@@ -75,6 +76,7 @@ def workout(gs) -> str | None:
         return "Too tired to work out."
     gs.adjust(energy=-18, hygiene=-20, mood=8, health=4)
     gs.fitness = min(20, gs.fitness + 2)
+    gs.exercise(7, 5)
     gs.say(f"You crush a workout. Looking good! (Fitness {gs.fitness}/20 adds to charm)")
     gs.advance()
     return None

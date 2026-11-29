@@ -516,6 +516,45 @@ NPCS.append(Npc("lucky", "Lucky", "Dealer at Big Balls Casino", Character("vagin
       ("Go Ballers!", "\"That's the spirit. Bet with your heart, lose with your wallet.\""),
       ("I'll pass", "\"Smart. Boring, but smart.\"")),
 ], sti_risk=0.09))
+NPCS += [
+    Npc("sarge", "Sgt. Stiff", "Recruiter at Fort Genitopia", Character("penis", "Sgt. Stiff", "Brown", "Black", "army"),
+        "base", (250, 162), 44, daily=[
+            L("Looking for discipline, purpose and three square meals? Uncle Genitopia wants YOU!",
+              ("Sign me up!", "\"THAT'S what I like to hear, recruit!\"", None, 5),
+              ("I'm more of a lover than a fighter", "\"Son, in this town that's the same thing.\"")),
+            L("Drop and give me twenty! ...I'm kidding. Unless you want to.",
+              ("*does twenty push-ups*", "\"Not bad. Not bad at all.\"", None, 7),
+              ("Hard pass", "\"Civilians.\"")),
+            L("It's {weekday}. I've been up since 0400 and I've already polished my boots twice.",
+              ("Impressive", "\"Discipline, recruit. Discipline.\""),
+              ("Why twice?", "\"The first time was for ME.\"")),
+        ], sti_risk=0.07),
+    Npc("ace", "Captain Ace", "Air Force pilot", Character("vagina", "Captain Ace", "Beige", "Blonde", "aviators"),
+        "base", (760, 600), 34, daily=[
+            L("Mach 2 over Genitopia this morning. The Mayor complained about the sonic boom again.",
+              ("Worth it", "\"Always worth it.\"", None, 6),
+              ("Poor Mayor", "\"He'll live. His toupee might not.\"")),
+            L("Want to be a pilot? Get an Aviation degree at the university, then come find me.",
+              ("I will!", "\"I'll save you a seat in the cockpit.\"", None, 5),
+              ("Planes scare me", "\"Everything worth doing is a little scary.\"")),
+            L("Happy {weekday}. Fun fact: I can land a jet on a moving ship. I cannot parallel park.",
+              ("I'll teach you", "\"It's a date. A parking date.\"", None, 8),
+              ("Priorities", "\"Exactly.\"")),
+        ], sti_risk=0.06),
+    Npc("professor", "Professor Fallopia", "Genitopia University", Character("vagina", "Prof. Fallopia", "Pink", "Gray", "glasses"),
+        "university", (500, 152), 57, decline="\"Flattering, but I don't date students. Or anyone who misses my 8am.\"",
+        daily=[
+            L("Education is the best investment you'll ever make. Second best: index funds.",
+              ("Noted, professor", "\"Good. That'll be on the exam.\""),
+              ("What's on the exam?", "\"Everything. Always everything.\"")),
+            L("Pop quizzes keep you sharp. Also they keep me entertained.",
+              ("That's evil", "\"That's ACADEMIA.\""),
+              ("I love quizzes", "\"A rare and beautiful creature.\"")),
+            L("It's {weekday}. I've graded 80 essays and three of them used the word 'synergy' correctly.",
+              ("Only three?", "\"Two, if I'm honest.\""),
+              ("What's synergy?", "\"Exactly.\"")),
+        ]),
+]
 NPC_BY_KEY = {n.key: n for n in NPCS}
 for _n in NPCS:
     for _i, _ln in enumerate(_n.daily):
@@ -564,7 +603,7 @@ def respond(gs: GameState, npc: Npc, line: Line, reply: Reply) -> None:
 def npcs_in(room: str, gs: GameState | None = None) -> list[Npc]:
     if gs is None:
         return [n for n in NPCS if n.room == room]
-    spouse = gs.partner_key if gs.living_together and gs.is_night_time else None
+    spouse = gs.partner_key if gs.living_together and gs.slot >= 1 else None   # home after their morning shift
     out = [n for n in NPCS if (n.room == room and n.key != spouse) or (room == "home" and n.key == spouse)]
     if gs.date is not None and gs.date_place == "home":
         out = [n for n in out if n.name != gs.date.name]     # they're waiting in your bedroom

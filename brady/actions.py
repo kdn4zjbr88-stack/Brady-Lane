@@ -41,6 +41,7 @@ def eat(gs: GameState) -> str | None:
         return f"You need ${MEAL_PRICE} to eat."
     gs.money -= MEAL_PRICE
     gs.adjust(fullness=45, mood=6, health=2)
+    gs.eat_junk(6)
     gs.say("Burger, fries, shake. Absolutely worth it.")
     gs.advance()
     return None
@@ -53,6 +54,7 @@ def snack(gs: GameState) -> str | None:
         return f"Groceries cost ${SNACK_PRICE}."
     gs.money -= SNACK_PRICE
     gs.adjust(fullness=20, mood=2)
+    gs.eat_junk(2)
     gs.say("You raided the fridge.")
     return None
 
@@ -78,6 +80,7 @@ def pee(gs: GameState) -> str | None:
 
 
 def mirror(gs: GameState) -> str | None:
+    gs.say(body_report(gs))
     if gs.charm >= 60:
         gs.say(f"Looking irresistible today. (Charm {gs.charm})")
     elif gs.charm >= 35:
@@ -121,6 +124,7 @@ def dance(gs: GameState) -> str | None:
     if gs.energy < 15:
         return "Your legs say no."
     gs.adjust(mood=18, energy=-15, hygiene=-12)
+    gs.exercise(1, 3)
     gs.say("You owned the dance floor. People are looking.")
     gs.advance()
     return None
@@ -306,6 +310,26 @@ def get_piercing(gs: GameState, name: str) -> str | None:
 
 
 # ---- pregnancy ------------------------------------------------------------
+SALAD_PRICE = 10
+
+
+def salad(gs: GameState) -> str | None:
+    if gs.money < SALAD_PRICE:
+        return f"Salads are ${SALAD_PRICE}."
+    gs.money -= SALAD_PRICE
+    gs.adjust(fullness=30, mood=1, health=4)
+    gs.fat = max(0, gs.fat - 3)
+    gs.say("A big crunchy salad. Your body thanks you. Your taste buds file a complaint.")
+    gs.advance()
+    return None
+
+
+def body_report(gs: GameState) -> str:
+    fat = ["lean", "a little soft", "chubby", "very chubby"][gs.fat_level]
+    mus = ["no visible muscle", "toned", "ripped", "absolutely shredded (veins everywhere)"][gs.muscle_level]
+    return f"Body: {fat}, {mus}."
+
+
 def satisfy_craving(gs: GameState) -> str | None:
     if not gs.craving:
         return "No cravings right now."
@@ -313,6 +337,7 @@ def satisfy_craving(gs: GameState) -> str | None:
         return f"That costs ${MEAL_PRICE}."
     gs.money -= MEAL_PRICE
     if gs.is_carrier:
+        gs.eat_junk(4)
         gs.adjust(fullness=40, mood=22)
         gs.say(f"Chef Bean whips up {gs.craving}. You inhale it. Pure bliss.")
     else:

@@ -534,9 +534,8 @@ def test_move_in_together_splits_rent():
     jaz = npcs.NPC_BY_KEY["jaz"]
     gs.affection["jaz"] = 90
     rel.ask_out(gs, jaz)
-    assert rel.move_in(gs, jaz) is not None                  # too soon
-    gs.day += 2
-    assert rel.move_in(gs, jaz) is None and gs.living_together
+    assert rel.move_in(gs, jaz) is None and gs.living_together   # they say yes right away
+    assert rel.move_in(gs, jaz) is not None
     rent = next(b for b in gs.bills if b.key == "rent")
     assert rent.amount(gs) == 70
     gs.slot = 3
@@ -603,3 +602,88 @@ def test_slots_blackjack_roulette():
     assert 0 <= n <= 36 and win in (0, 20)
     gs.money = 5
     assert isinstance(casino.spin_roulette(gs, "red", 10), str)
+
+
+# ---- military, university, texting, body ------------------------------------------
+def test_body_fat_and_muscle():
+    gs = new_game()
+    gs.money = 10_000
+    assert gs.fat_level == 0 and gs.muscle_level == 0
+    for _ in range(10):
+        actions.eat(gs)
+    assert gs.fat_level >= 2
+    chubby_charm = gs.charm
+    for _ in range(8):
+        actions.salad(gs)
+    assert gs.fat < 80
+    from brady import shops
+    for _ in range(10):
+        gs.energy = 100
+        shops.gym_workout(gs)
+    assert gs.muscle_level >= 2
+    assert "Body:" in actions.body_report(gs)
+    gs.mood = 50
+    assert gs.charm != chubby_charm
+
+
+def test_university_degree_unlocks_pilot_and_manager():
+    from brady import jobs, university
+    gs = new_game()
+    gs.money = 1000
+    assert jobs.apply(gs, "pilot") is not None                 # no degree
+    assert university.enroll(gs, "Aviation") is None and gs.major == "Aviation"
+    q, answers, right = university.quiz_for(gs)
+    assert q and len(answers) == 3 and 0 <= right < 3
+    while "Aviation" not in gs.degrees:
+        gs.slot, gs.energy = 0, 100
+        assert university.attend(gs, aced=True) is None
+    assert gs.major == "" and jobs.apply(gs, "pilot") is None and gs.job == "pilot"
+    gs.slot, gs.energy = 0, 100
+    money = gs.money
+    assert jobs.work(gs, 1.0) is None and gs.money - money >= 130
+
+
+def test_soldier_job_performance_pay_and_muscle():
+    from brady import jobs
+    gs = new_game()
+    assert jobs.apply(gs, "soldier") is None
+    gs.slot, gs.energy, gs.money = 0, 100, 0
+    jobs.work(gs, 0.0)
+    low = gs.money
+    gs.slot, gs.energy, gs.money = 0, 100, 0
+    muscle = gs.muscle
+    jobs.work(gs, 1.0)
+    assert gs.money > low and gs.muscle > muscle
+
+
+def test_texting_partner_day_and_night():
+    from brady import relationships as rel, texting
+    gs = new_game()
+    assert texting.send(gs, "miss") is not None              # nobody to text
+    p = partner("vagina")
+    gs.rng.random = lambda: 0.0
+    rel.ask_after_hookup(gs, p)
+    gs.slot = 1
+    assert texting.send(gs, "doing") is None
+    assert gs.texts[-1][0] == "them"
+    gs.slot = 3
+    assert texting.send(gs, "love") is None
+    assert gs.texts[-1][0] == "info" and gs.pending_reply
+    actions.sleep(gs)
+    assert gs.texts[-1][0] == "them" and not gs.pending_reply
+    gs.slot = 2
+    texting.send(gs, "over")
+    assert gs.date is not None and gs.date_place == "home"
+
+
+def test_partner_moves_in_and_is_home():
+    from brady import npcs, relationships as rel
+    gs = new_game()
+    gs.affection["coach"] = 90
+    coach = npcs.NPC_BY_KEY["coach"]
+    rel.ask_out(gs, coach)
+    assert rel.move_in(gs, coach) is None and gs.living_together
+    gs.slot = 1
+    assert coach in npcs.npcs_in("home", gs)
+    gs.slot = 0
+    assert coach not in npcs.npcs_in("home", gs)

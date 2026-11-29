@@ -201,6 +201,14 @@ class GameState:
     partner_obj: object = None                   # a Partner (Spark/club) when your sweetheart isn't a resident
     family_warnings: int = 0
     living_together: bool = False
+    fat: float = 20                              # junk food raises it; exercise lowers it
+    muscle: float = 10                           # workouts and soldiering raise it
+    degrees: list[str] = field(default_factory=list)
+    major: str = ""                              # current university program
+    credits: int = 0
+    texts: list = field(default_factory=list)    # (sender, text) with your partner
+    texts_today: int = 0
+    pending_reply: str = ""
     bets: list = field(default_factory=list)     # casino.Bet on upcoming Ballers games
     casino_net: int = 0
     relationship: str = ""                       # "" / dating / engaged / married
@@ -265,6 +273,21 @@ class GameState:
         return 0 if d < PREGNANCY_SHOWS_AFTER else 1 if d < 7 else 2 if d < 10 else 3
 
     @property
+    def fat_level(self) -> int:
+        return 0 if self.fat < 40 else 1 if self.fat < 60 else 2 if self.fat < 80 else 3
+
+    @property
+    def muscle_level(self) -> int:
+        return 0 if self.muscle < 30 else 1 if self.muscle < 55 else 2 if self.muscle < 80 else 3
+
+    def eat_junk(self, amount: float) -> None:
+        self.fat = clamp(self.fat + amount)
+
+    def exercise(self, muscle: float, burn: float) -> None:
+        self.muscle = clamp(self.muscle + muscle)
+        self.fat = clamp(self.fat - burn)
+
+    @property
     def baby_with_you(self) -> bool:
         return self.baby is not None and not self.baby.in_crib
 
@@ -273,6 +296,7 @@ class GameState:
         from .cycle import charm_bonus
         c = 20 + sum(PIERCINGS[p][1] for p in self.piercings) + self.mood / 5
         c += self.fitness + self.fame // 2 + charm_bonus(self)
+        c += self.muscle_level * 3 - max(0, self.fat_level - 1) * 5
         if self.wearing:
             from .shops import ACCESSORIES
             c += ACCESSORIES[self.wearing][1]
@@ -339,6 +363,9 @@ class GameState:
 
     def _tick(self) -> None:
         tired = 2 if self.is_carrier and self.visibly_pregnant else 0
+        tired += max(0, self.fat_level - 1)
+        if self.fat_level == 3:
+            self.adjust(health=-1)
         self.adjust(fullness=-6, hygiene=-4, energy=-4 - tired)
         if self.fullness < 15:
             self.adjust(health=-5, mood=-4)
@@ -412,6 +439,12 @@ class GameState:
         self.swipes_today = 0
         self.date = None  # dates don't wait overnight
         self.played_today = False
+        self.texts_today = 0
+        self.muscle = clamp(self.muscle - 0.5)             # use it or lose it (slowly)
+        if self.pending_reply:
+            self.texts.append(("them", self.pending_reply))
+            self.say(f"Morning text: \"{self.pending_reply}\"")
+            self.pending_reply = ""
         self.talked_today = set()
         from . import bills, cycle
         cycle.new_day(self)

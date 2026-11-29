@@ -121,6 +121,7 @@ def options(gs: GameState, ev: TownEvent) -> list[EventOption]:
                 return "Tacos are $6."
             g.money -= 6
             g.adjust(fullness=30, mood=6)
+            g.eat_junk(4)
             msg = "Three tacos, extra salsa. Life is good."
             if g.craving == "spicy tacos":
                 g.craving = None

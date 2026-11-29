@@ -40,6 +40,7 @@ def gym_workout(gs) -> str | None:
         gs.money -= GYM_PRICE
     gs.adjust(energy=-20, hygiene=-22, mood=10, health=5)
     gs.fitness = min(20, gs.fitness + 2)
+    gs.exercise(8, 5)
     gs.say(f"You lift, you sweat, Brick yells encouragement. Fitness {gs.fitness}/20.")
     gs.advance()
     return None

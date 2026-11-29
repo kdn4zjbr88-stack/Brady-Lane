@@ -31,6 +31,8 @@ JOBS = {
                      {"energy": -18, "mood": 3, "hygiene": -8}, "Tips + flirty customers"),
     "trainer": Job("trainer", "Personal trainer", "gym", 50, (0, 1, 2), 35,
                    {"energy": -16, "hygiene": -14, "mood": 4}, "Free gym workouts"),
+    "dealer": Job("dealer", "Card dealer", "casino", 55, (2, 3), 30,
+                  {"energy": -16, "mood": 2}, "Tips from big winners"),
     "concessions": Job("concessions", "Stadium concessions", "ballpark", 45, (0, 1, 2), 0,
                        {"energy": -16, "hygiene": -10}, "Bonus pay on game days"),
 }
@@ -78,6 +80,10 @@ def work(gs) -> str | None:
     elif job.key == "concessions" and is_game_day(gs):
         pay += 30
         extra = " (game day bonus!)"
+    elif job.key == "dealer":
+        tips = gs.rng.choice([0, 0, 5, 10, 20, 60])
+        pay += tips
+        extra = f" (incl. ${tips} in tips)" if tips else " (cheapskate gamblers tonight)"
     elif job.key == "clerk":
         gs.condoms += 1
         extra = " +1 free condom."

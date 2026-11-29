@@ -107,6 +107,8 @@ BUILDINGS = [
     Building("ballpark", "Ballers Stadium", Rect(420, 1880, 700, 520), (205, 200, 190), (40, 90, 160), "top"),
     Building("hardware", "Screw & Nail", Rect(1880, 1880, 380, 280), (190, 160, 120), (210, 110, 40), "top",
              (230, 120, 40)),
+    Building("casino", "Big Balls Casino", Rect(1440, 1880, 380, 300), (60, 20, 40), (210, 170, 60), "top",
+             (200, 30, 60)),
     Building("jeweler", "Rock Solid", Rect(2840, 380, 280, 240), (70, 68, 90), (200, 160, 60), "bottom",
              (40, 40, 60)),
     Building("florist", "Petal Pushers", Rect(3180, 380, 280, 240), (245, 230, 235), (220, 120, 160), "bottom",
@@ -122,7 +124,7 @@ BUILDING_BY_KEY = {b.key: b for b in BUILDINGS}
 
 TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (2480, 260), (1140, 620), (2480, 640),
          (120, 1500), (700, 1460), (1150, 1120), (1420, 1560), (1920, 1580), (2520, 1580),
-         (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1600, 1980), (1640, 2380),
+         (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1640, 2380),
          (2460, 1960), (2440, 2380), (1180, 2300), (3460, 160), (2860, 690), (3440, 690), (2860, 1500),
          (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420)]
 FOUNTAIN = (1660, 1500, 70)       # x, y, radius
@@ -317,6 +319,24 @@ def _chapel():
     ], [_spot("chapel", altar, "Genitopia Chapel", 60, npc="reverend")])
 
 
+def _casino():
+    slots = Rect(70, 70, 640, 90)
+    bj, roul, book = Rect(160, 300, 260, 140), Rect(600, 300, 320, 140), Rect(860, 540, 200, 70)
+    return Room("casino", "Big Balls Casino", (1100, 700), "casino", (70, 20, 40), (550, 640), [
+        *[F(70 + i * 80, 70, 60, 90, "slotmachine") for i in range(8)],
+        Furniture(bj, "bjtable", occlude=True),
+        Furniture(roul, "roulette"),
+        Furniture(book, "sportsbook", occlude=True),
+        F(860, 70, 200, 60, "screens", solid=False),
+        F(60, 600, 44, 44, "plant"),
+    ], [
+        Hotspot("slots", Rect(60, 150, 660, 90), "Slot machines"),
+        _spot("blackjack", bj, "Blackjack", 50, npc="lucky"),
+        _spot("roulette", roul, "Roulette", 50),
+        _spot("sportsbook", book, "Sportsbook", 55),
+    ])
+
+
 def _gym():
     rack = Rect(80, 120, 200, 130)
     return Room("gym", "Pump House Gym", (900, 600), "rubber", (200, 200, 205), (450, 520), [
@@ -339,7 +359,7 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym())}
+    _chapel(), _gym(), _casino())}
 for _room in ROOMS.values():
     w, h = _room.size
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

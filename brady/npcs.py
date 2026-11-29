@@ -501,6 +501,21 @@ NPCS += [
               ("Impressive", "\"I know.\"", None, 4)),
         ], sti_risk=0.1),
 ]
+NPCS.append(Npc("lucky", "Lucky", "Dealer at Big Balls Casino", Character("vagina", "Lucky", "Tan", "Red", "bowtie"),
+                 "casino", (290, 318), 32, daily=[
+    L("Place your bets, gorgeous. The house always wins, but you might get lucky tonight.",
+      ("With the cards?", "\"With the cards. Probably.\" She winks.", None, 6),
+      ("The house always wins?", "\"That's why it's a house and not a tent.\"")),
+    L("Blackjack tip: always assume the dealer's hidden card is a ten. Don't tell my boss I said that.",
+      ("Thanks, Lucky", "\"Our little secret.\"", None, 5),
+      ("Is it a ten?", "\"Wouldn't you like to know.\"")),
+    L("It's {weekday} and some guy just bet his car on red. It came up black. He took the bus home.",
+      ("Oof", "\"Gamble responsibly, kids.\""),
+      ("Was it a nice car?", "\"It was a minivan.\"")),
+    L("The Ballers are {record}. The sportsbook has them at decent odds tonight if you're feeling brave.",
+      ("Go Ballers!", "\"That's the spirit. Bet with your heart, lose with your wallet.\""),
+      ("I'll pass", "\"Smart. Boring, but smart.\"")),
+], sti_risk=0.09))
 NPC_BY_KEY = {n.key: n for n in NPCS}
 for _n in NPCS:
     for _i, _ln in enumerate(_n.daily):
@@ -549,7 +564,7 @@ def respond(gs: GameState, npc: Npc, line: Line, reply: Reply) -> None:
 def npcs_in(room: str, gs: GameState | None = None) -> list[Npc]:
     if gs is None:
         return [n for n in NPCS if n.room == room]
-    spouse = gs.partner_key if gs.relationship == "married" and gs.is_night_time else None
+    spouse = gs.partner_key if gs.living_together and gs.is_night_time else None
     out = [n for n in NPCS if (n.room == room and n.key != spouse) or (room == "home" and n.key == spouse)]
     if gs.date is not None and gs.date_place == "home":
         out = [n for n in out if n.name != gs.date.name]     # they're waiting in your bedroom

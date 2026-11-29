@@ -200,6 +200,9 @@ class GameState:
     partner_key: str | None = None
     partner_obj: object = None                   # a Partner (Spark/club) when your sweetheart isn't a resident
     family_warnings: int = 0
+    living_together: bool = False
+    bets: list = field(default_factory=list)     # casino.Bet on upcoming Ballers games
+    casino_net: int = 0
     relationship: str = ""                       # "" / dating / engaged / married
     together_since: int = 0
     last_partner_chat: int = 0

@@ -75,7 +75,37 @@ def _set_partner(gs, who) -> None:
 
 
 def _clear_partner(gs) -> None:
+    if gs.living_together:
+        gs.say("They pack their things and move out. The apartment feels very quiet.")
     gs.partner_key, gs.partner_obj, gs.relationship = None, None, ""
+    gs.living_together = False
+
+
+MOVE_IN_AFFECTION = 75
+MOVE_IN_DAYS = 2
+
+
+def can_move_in(gs, who) -> bool:
+    return is_partner(gs, who) and not gs.living_together
+
+
+def move_in(gs, who) -> str | None:
+    if not is_partner(gs, who):
+        return "You need to be in a relationship first."
+    if gs.living_together:
+        return "You already live together!"
+    if gs.day - gs.together_since < MOVE_IN_DAYS:
+        return f"\"Moving in already? Let's give it a couple more days.\""
+    if affection(gs, who) < MOVE_IN_AFFECTION:
+        change(gs, who, -3)
+        gs.say(f"{who.name}: \"I love what we have... but I'm not ready to share a bathroom yet.\"")
+        return None
+    gs.living_together = True
+    change(gs, who, 10)
+    gs.adjust(mood=20)
+    gs.say(f"{who.name} moves in with you! Two toothbrushes in the cup. They'll be home in the evenings, "
+           "split the rent and help out around the house.")
+    return None
 
 
 def can_ask(gs, who) -> bool:
@@ -193,9 +223,11 @@ def wedding(gs) -> str | None:
         return f"The wedding costs ${WEDDING_PRICE}."
     gs.money -= WEDDING_PRICE
     gs.relationship = "married"
+    moving = "" if gs.living_together else f" {who.name} moves in with you. Rent is now split!"
+    gs.living_together = True
     gs.adjust(mood=40, energy=-15)
     gs.say(f"Reverend Love: \"...I now pronounce you married!\" You kiss {who.name} as Granny Muffin sobs into "
-           f"a hanky. {who.name} moves in with you. Rent is now split!")
+           f"a hanky.{moving}")
     return None
 
 
@@ -225,15 +257,22 @@ def new_day(gs) -> None:
     who = current(gs)
     if not who:
         return
-    if gs.relationship == "married":
-        gs.money += DAILY_SPOUSE_INCOME
+    if gs.living_together:
+        gs.last_partner_chat = gs.day
         gs.adjust(mood=4)
         help_ = ""
         if gs.baby:
             gs.baby.fullness = max(gs.baby.fullness, 70)
             gs.baby.happiness = max(gs.baby.happiness, 70)
             help_ = f" They also did the night feed with {gs.baby.name}."
-        gs.say(f"{who.name} made you breakfast and chipped in ${DAILY_SPOUSE_INCOME} for the household.{help_}")
+        if gs.relationship == "married":
+            gs.money += DAILY_SPOUSE_INCOME
+            gs.say(f"{who.name} made you breakfast and chipped in ${DAILY_SPOUSE_INCOME} for the household.{help_}")
+        else:
+            chore = gs.rng.choice(["did the dishes", "made coffee", "fed the pets", "left you a sweet note"])
+            gs.say(f"Your {title(who, gs.relationship)} {who.name} {chore} before you woke up.{help_}")
+            for p in gs.pets:
+                p.fullness = max(p.fullness, 60)
         return
     if gs.day - gs.last_partner_chat >= 3:
         change(gs, who, -6)

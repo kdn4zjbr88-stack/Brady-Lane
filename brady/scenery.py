@@ -369,6 +369,11 @@ def town_lights(surf, cam, slot, ticks):
             r = wr.move(-ox, -oy)
             pygame.draw.rect(surf, (250, 215, 130), r, border_radius=2)
             pygame.draw.rect(surf, (255, 235, 170), r.inflate(-12, -12), border_radius=2)
+        if b.key == "casino":
+            pulse = 0.55 + 0.45 * abs(math.sin(ticks / 250))
+            gl = _glow_sprite(140, (int(255 * pulse), int(190 * pulse), 60))
+            sc = _layout(b)[0].center
+            surf.blit(gl, (sc[0] - ox - 140, sc[1] - oy - 140), special_flags=pygame.BLEND_RGB_ADD)
         if b.key == "ballpark":
             r = b.rect
             for fx_, fy_ in ((r.x + 60, r.y + 52), (r.right - 60, r.y + 52), (r.x + 60, r.bottom - 68), (r.right - 60, r.bottom - 68)):
@@ -437,6 +442,13 @@ def _floor(s, room: Room, rng):
         for x in range(0, w, 60):
             alpha_rect(s, (255, 255, 255, 14) if (x // 60) % 2 else (0, 0, 0, 10), (x, 0, 60, h))
         noise(s, (0, 0, w, h), (80, 150, 75), 0.08, w * h // 40, rng, (0.5, 1.4))
+    elif kind == "casino":
+        s.fill((95, 20, 40))
+        for y in range(0, h, 40):
+            for x in range(0, w, 40):
+                pygame.draw.circle(s, (125, 35, 55), (x + 20, y + 20), 9, 2)
+                pygame.draw.circle(s, (180, 140, 60), (x + 20, y + 20), 3)
+                pygame.draw.line(s, (80, 15, 32), (x, y), (x + 40, y + 40), 1)
     elif kind == "carpet_aisle":
         s.fill((225, 215, 200))
         noise(s, (0, 0, w, h), (225, 215, 200), 0.04, w * h // 30, rng, (0.6, 1.4))
@@ -796,6 +808,47 @@ def paint_furniture(s, kind, r, rng):
         grad(s, r.inflate(-24, -40).move(0, 10), (30, 30, 34), (20, 20, 24), 6)
         grad(s, (r.x + 10, r.y + 6, r.w - 20, 20), (90, 95, 105), (60, 62, 70), 6)
         pygame.draw.rect(s, (90, 200, 120), (r.centerx - 14, r.y + 11, 28, 8), border_radius=2)
+    elif kind == "slotmachine":
+        grad(s, r, (200, 40, 70), (130, 20, 45), 10)
+        grad(s, (r.x + 6, r.y + 6, r.w - 12, 20), (250, 210, 90), (200, 150, 40), 6)
+        grad(s, (r.x + 8, r.y + 32, r.w - 16, 30), (250, 250, 245), (210, 210, 205), 4)
+        for i in range(3):
+            pygame.draw.circle(s, [(220, 40, 60), (240, 200, 60), (120, 60, 160)][i], (r.x + 16 + i * 14, r.y + 47), 4)
+        pygame.draw.line(s, (180, 180, 190), (r.right - 2, r.y + 30), (r.right + 6, r.y + 18), 3)
+        pygame.draw.circle(s, (220, 40, 60), (r.right + 6, r.y + 16), 5)
+    elif kind == "bjtable":
+        pygame.draw.ellipse(s, (90, 55, 35), r.inflate(0, 40).move(0, 20))
+        pygame.draw.ellipse(s, (30, 120, 70), r.inflate(-16, 24).move(0, 20))
+        pygame.draw.rect(s, (90, 55, 35), (r.x, r.y - 20, r.w, 30))
+        t = font(12).render("BLACKJACK PAYS 3 TO 2", True, (240, 220, 140))
+        s.blit(t, t.get_rect(center=(r.centerx, r.centery + 30)))
+        for i in range(5):
+            pygame.draw.circle(s, (60, 150, 90), (r.x + 50 + i * 40, r.bottom + 16), 12, 2)
+    elif kind == "roulette":
+        grad(s, r, (90, 55, 35), (60, 36, 22), 16)
+        grad(s, r.inflate(-14, -14), (30, 120, 70), (20, 95, 55), 12)
+        c = (r.x + 70, r.centery)
+        for i, n in enumerate(range(37)):
+            a0 = i / 37 * math.tau
+            col = (30, 140, 70) if i == 0 else (200, 30, 40) if i % 2 else (20, 20, 24)
+            pygame.draw.polygon(s, col, [c, (c[0] + math.cos(a0) * 52, c[1] + math.sin(a0) * 52),
+                                         (c[0] + math.cos(a0 + 0.17) * 52, c[1] + math.sin(a0 + 0.17) * 52)])
+        pygame.draw.circle(s, (120, 80, 45), c, 22)
+        pygame.draw.circle(s, (220, 190, 100), c, 6)
+        for i in range(12):
+            col = (200, 30, 40) if i % 2 else (20, 20, 24)
+            pygame.draw.rect(s, col, (r.x + 140 + (i % 6) * 26, r.y + 28 + (i // 6) * 40, 22, 34), border_radius=3)
+    elif kind == "sportsbook":
+        grad(s, r, (40, 40, 60), (20, 20, 34), 8)
+        grad(s, (r.x, r.y, r.w, 16), (220, 220, 230), (180, 180, 190), 6)
+        t = font(13).render("SPORTSBOOK", True, (120, 220, 255))
+        s.blit(t, t.get_rect(center=(r.centerx, r.centery + 6)))
+    elif kind == "screens":
+        for i in range(3):
+            sr = pygame.Rect(r.x + i * 68, r.y, 62, r.h)
+            grad(s, sr, (30, 34, 44), (15, 16, 22), 4)
+            grad(s, sr.inflate(-6, -6), (60, 140, 70), (30, 90, 40), 3)
+            pygame.draw.circle(s, (250, 250, 250), (sr.centerx, sr.centery), 4)
     elif kind == "dresser":
         grad(s, r, (150, 105, 70), (105, 72, 48), 6)
         for i in range(2):

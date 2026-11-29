@@ -10,11 +10,12 @@ from typing import Callable
 
 import pygame
 
-from . import actions, baseball, bills, cycle, events, jobs, npcs, pets, relationships, scenery, shops, upgrades
+from . import actions, baseball, bills, casino, cycle, events, jobs, npcs, pets, relationships, scenery, shops, upgrades
 from .art import draw_baby, draw_character, draw_pet, shade
 from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, GAME_LENGTH_DAYS, HAIR_COLORS,
                     ONESIE_COLORS, PIERCINGS, SWIPES_PER_DAY, TOWN_NAME, Character, GameState, Partner,
                     piercing_label)
+from .ui_games import GamesMixin
 from .world import BUILDING_BY_KEY, BUILDINGS, ROOMS, TOWN_SIZE, Hotspot, town_solids
 
 W, H = 1280, 720          # 16:9 widescreen (matches the browser canvas, scales to fullscreen)
@@ -138,7 +139,7 @@ def panel(surf, rect, alpha=215, radius=16):
     scenery.alpha_rect(surf, (22, 18, 30, alpha), rect, radius)
 
 
-class App:
+class App(GamesMixin):
     PHONE = pygame.Rect(W - 400, 80, 360, 600)
 
     def __init__(self, seed=None):
@@ -511,6 +512,8 @@ class App:
         if relationships.is_partner(gs, n) and gs.relationship == "dating":
             opts.append(Option("Propose", "On one knee" if gs.has_ring else "Buy a ring at Rock Solid first",
                                romance(relationships.propose) if gs.has_ring else None))
+        if relationships.can_move_in(gs, n):
+            opts.append(Option("Move in with me?", "Split the rent, share a bed", romance(relationships.move_in)))
         status = "" if n.decline else f" · {npcs.stage(gs, n)} {aff}/100"
         self.popup = Popup(f"{n.name}{status}", opts, anchor=spot.zone if spot else None,
                            text=f"\"{npcs.say(line.text, gs)}\"")
@@ -575,6 +578,11 @@ class App:
         if relationships.is_partner(gs, who) and gs.relationship == "dating":
             opts.append(Option("Propose", "On one knee" if gs.has_ring else "Buy a ring at Rock Solid first",
                                self.do(relationships.propose, who) if gs.has_ring else None))
+        if relationships.can_move_in(gs, who):
+            opts.append(Option("Ask them to move in", "Split the rent, share a bed",
+                               self.do(relationships.move_in, who)))
+        if actions.third_candidates(gs, p):
+            opts.append(Option("Invite a third person", "One of your Spark matches", lambda: self.pick_third(p)))
         if place == "home" and "hottub" in gs.upgrades:
             def tub(g):
                 g.adjust(mood=18, energy=8)
@@ -611,6 +619,56 @@ class App:
         note = "" if relationships.can_ask(gs, who) else " (You're already seeing someone. Careful...)"
         self.popup = Popup("Afterglow", opts, text=f"{who.name} is lying next to you, smiling at the ceiling.{note}")
 
+    def pick_third(self, a):
+        gs = self.gs
+        spot = self.current_spot()
+
+        def ask(b):
+            def run():
+                self.popup = None
+                if not actions.threesome_consent(gs, a, b):
+                    gs.say(f"You text {b.name}. {b.name}: \"lol... flattered, but no thanks.\" {a.name} shrugs.")
+                    gs.adjust(mood=-4)
+                    return
+                gs.say(f"{b.name} shows up ten minutes later with a bottle of wine. {a.name} is grinning.")
+                n = gs.condoms
+                self.popup = Popup(f"You, {a.name} and {b.name}", [
+                    Option("Condoms for everyone", f"needs 2 · you have {n}",
+                           self.close_after(self.do(actions.threesome, a, b, "condom")) if n >= 2 else None),
+                    Option("No condoms", "Double the risk", self.close_after(self.do(actions.threesome, a, b, "none"))),
+                    Option("Actually, never mind", "Awkward...", self.close_after(lambda: None)),
+                ], anchor=spot.zone if spot else None)
+            return run
+
+        self.popup = Popup(f"Invite someone to join you and {a.name}?", [
+            Option(b.name, f"{b.label}, {b.age} · {b.vibe}", ask(b)) for b in actions.third_candidates(gs, a)],
+            anchor=spot.zone if spot else None, text="Both of them have to be into it.")
+
+    def watch_live(self):
+        gs = self.gs
+        if gs.job != "concessions":
+            if gs.money < baseball.TICKET:
+                return self.show_toast(f"Tickets are ${baseball.TICKET}.")
+            gs.money -= baseball.TICKET
+        self.start_watch("stadium")
+
+    def sportsbook_popup(self):
+        gs = self.gs
+        odds = casino.sports_odds(gs)
+        day = baseball.next_game_day(gs)
+        opp = baseball.opponent_on(day)
+        picks = [("ballers", "Ballers to win"), ("opp", f"{opp} to win"), ("over", "Over 8.5 runs"), ("under", "Under 8.5 runs")]
+        mine = [f"${b.amount} {b.kind} (day {b.game_day})" for b in gs.bets]
+        return Popup(f"Sportsbook · next game day {day}", [
+            Option(label, f"pays {odds[k]}x your bet", lambda k=k, label=label: self.bet_amounts(k, label))
+            for k, label in picks], text="Your open bets: " + (", ".join(mine) if mine else "none"))
+
+    def bet_amounts(self, kind, label):
+        spot = self.current_spot()
+        self.popup = Popup(f"Bet on: {label}", [
+            Option(f"${a}", "", self.close_after(self.do(casino.place_bet, kind, a))) for a in casino.SPORTS_AMOUNTS],
+            anchor=spot.zone if spot else None)
+
     def options_for(self, spot: Hotspot) -> Popup | None:
         gs, key, A = self.gs, spot.key, actions
         if key.startswith("talk:"):
@@ -629,6 +687,8 @@ class App:
                 return Popup(b.name, [Option("Bouncer: \"No babies!\"", "Leave the baby in the crib at home", None)])
             if b.key in ("office", "diner", "pharmacy", "studio", "hardware") and gs.time_name == "Night":
                 return Popup(b.name, [Option("Closed", "Come back in the morning", None)])
+            if b.key == "casino" and gs.slot == 0:
+                return Popup(b.name, [Option("Closed", "Opens in the afternoon", None)])
             if b.key == "apartments" and not (gs.date and gs.date_place == "apartments"):
                 return Popup(b.name, [Option("Locked", "Nobody's expecting you. Text a match.", None)])
             sub = ""
@@ -651,10 +711,14 @@ class App:
             "pee": ("Bathroom", "Use the toilet", "", A.pee),
             "dance": ("Dance floor", "Dance", "+Mood, sweaty", A.dance),
             "cook": ("Chef's kitchen", "Cook a meal", "$4 · +45 fullness", upgrades.cook),
-            "tv": ("Giant TV", "Watch TV", "Ballers games on game nights", upgrades.watch_tv),
+            "tv": ("Giant TV", "Watch TV", "Something trashy", upgrades.watch_tv),
             "gym": ("Home gym", "Work out", "+Fitness (charm), sweaty", upgrades.workout),
             "hottub": ("Hot tub", "Soak", "+Mood, +Energy", upgrades.hot_tub),
         }
+        if key == "tv" and baseball.game_on(gs) and not gs.played_today and not gs.utilities_off:
+            return Popup("Giant TV", [Option("Watch the Ballers game LIVE", f"vs the {baseball.opponent(gs)}",
+                                             lambda: self.start_watch("tv")),
+                                      Option("Watch something else", "Something trashy", self.do(upgrades.watch_tv))])
         if key in simple:
             title, label, sub, fn = simple[key]
             return Popup(title, [Option(label, sub, self.do(fn))])
@@ -691,6 +755,17 @@ class App:
                                 self.do(A.buy_supplies)),
                          Option("Painkillers x3", f"${A.PAINKILLER_PRICE} · for cramps", self.do(A.buy_painkillers))]
             return Popup("Pharmacy", opts + self.job_options("pharmacy") + self.chat_option(spot))
+        if key == "slots":
+            return Popup("Slot machines", [Option("Play the slots", "$5 or $25 a spin", lambda: self.start_casino("slots"))])
+        if key == "blackjack":
+            return Popup("Blackjack", [Option("Sit down at Lucky's table", "$10 / $25 / $50 hands",
+                                              lambda: self.start_casino("blackjack")),
+                                       *self.job_options("casino"), *self.chat_option(spot)])
+        if key == "roulette":
+            return Popup("Roulette", [Option("Play roulette", "Red, black, odd, even, green 0...",
+                                             lambda: self.start_casino("roulette"))])
+        if key == "sportsbook":
+            return self.sportsbook_popup()
         if key == "jeweler":
             return Popup("Rock Solid Jewelers", [
                 Option("Engagement ring", f"${relationships.RING_PRICE} · for proposing" if not gs.has_ring else "You have one",
@@ -763,8 +838,8 @@ class App:
         if key == "bleachers":
             ok = baseball.game_on(gs) and not gs.played_today
             return Popup("Bleachers", [Option(f"Watch the game (${baseball.TICKET})",
-                                              f"vs the {baseball.opponent(gs)}" if ok else "Games: evening every 3rd day",
-                                              self.do(baseball.watch_game) if ok else None)])
+                                              f"Live vs the {baseball.opponent(gs)}" if ok else "Games: evening every 3rd day",
+                                              self.watch_live if ok else None)])
         if key == "concession":
             def hotdog(g):
                 if g.money < 6:
@@ -921,7 +996,7 @@ class App:
             look = npc.look if npc else gs.date.look
             person(look, 340, 300)
             drawables.append((301, lambda: self.name_tag(gs.date.name, 340 - ox, 300 - oy - 132)))
-        if (self.room == "home" and gs.relationship == "married" and gs.partner_obj is not None
+        if (self.room == "home" and gs.living_together and gs.partner_obj is not None
                 and gs.is_night_time and not (gs.date and gs.date.name == gs.partner_obj.name)):
             sp = gs.partner_obj
             person(sp.look, *SPOUSE_SPOT)
@@ -1389,13 +1464,14 @@ class App:
         y = y0 + (y1 - 50 - y0) * t ** 1.15
         return x, y
 
-    def batting_bg(self):
-        key = ("batting_bg", self.ab.mode)
+    def batting_bg(self, mode=None):
+        mode = mode or self.ab.mode
+        key = ("batting_bg", mode)
         bg = scenery._cache.get(key)
         if bg is None:
             bg = pygame.Surface((W, H))
             C = 550 + OX
-            night = self.ab.mode == "game"
+            night = mode == "game"
             scenery.grad(bg, (0, 0, W, 170), (40, 30, 80) if night else (120, 180, 235),
                          (230, 120, 110) if night else (200, 225, 245))
             rng = random.Random(5)
@@ -1569,6 +1645,8 @@ class App:
             self.after_action()
         elif self.scene == "batting":
             self.update_batting()
+        elif self.scene == "watch":
+            self.update_watch()
         self.screen.fill(BG)
         getattr(self, f"draw_{self.scene}")(mouse)
         self.draw_toast()

@@ -474,3 +474,84 @@ def abortion(gs: GameState, method: str) -> str | None:
                "\"Take it easy for a day or two. However you feel is okay.\"")
     gs.advance(2)
     return None
+
+
+# ---- threesomes ----------------------------------------------------------------
+WILD_VIBES = ("Wild", "Flirty", "Mysterious")
+THREESOME_LINES = [
+    "You, {a} and {b} end up tangled together. The rest is a blur of giggles, elbows and stolen sheets.",
+    "{a} pulls {b} onto the bed and you join in. Fade to black. The neighbours file a noise complaint.",
+    "Three's company. Nobody remembers whose sock is whose. Worth it.",
+]
+
+
+def third_candidates(gs: GameState, date: Partner) -> list[Partner]:
+    return [m for m in gs.matches if m.name != date.name][:6]
+
+
+def threesome_consent(gs: GameState, a: Partner, b: Partner) -> bool:
+    """Both people have to be into it."""
+    from . import relationships as rel
+    chance = 0.2 + gs.charm / 200
+    chance += 0.2 if b.vibe in WILD_VIBES else 0
+    chance += 0.15 if a.vibe in WILD_VIBES else 0
+    if rel.is_partner(gs, rel_target(a)):
+        chance += 0.15
+    return gs.rng.random() < min(0.9, chance)
+
+
+def rel_target(p: Partner):
+    from .npcs import npc_for
+    return npc_for(p.name) or p
+
+
+def threesome(gs: GameState, a: Partner, b: Partner, method: str) -> str | None:
+    """method: 'condom' (needs 2) or 'none'."""
+    from . import npcs, relationships as rel
+    if gs.energy < 25:
+        return "Too tired for that kind of marathon."
+    if method == "condom" and gs.condoms < 2:
+        return "You need 2 condoms for this. Pharmacy!"
+    gs.total_hookups += 1
+    for p in (a, b):
+        p.times += 1
+    fun = 30 + 15 * (a.chemistry + b.chemistry) + gs.charm / 10
+    gs.adjust(mood=fun, energy=-25, hygiene=-35)
+    gs.say(gs.rng.choice(THREESOME_LINES).format(a=a.name, b=b.name))
+    if method == "condom":
+        gs.condoms -= 2
+        gs.protected_hookups += 1
+        gs.say("Condoms all round. Responsible AND adventurous.")
+    else:
+        gs.say("No condoms, two partners. Double the risk.")
+    for p in (a, b):
+        factor = STI_FACTOR["condom" if method == "condom" else "inside"]
+        if gs.infection is None and gs.rng.random() < p.sti_risk * factor:
+            gs._infect(gs.rng.choice(["Chlamydia", "Gonorrhea", "Herpes flare-up", "Trichomoniasis"]))
+    from .cycle import fertility
+    for p in (a, b):
+        risk = PREGNANCY_RISK["condom" if method == "condom" else "inside"]
+        risk *= fertility(gs) if gs.is_carrier else 1.0
+        if can_conceive(gs, p) and gs.conception is None and gs.rng.random() < risk:
+            gs.conception = Conception(day=gs.day, partner=p.name)
+    # relationships
+    cur = rel.current(gs)
+    names = {a.name, b.name}
+    if cur is not None and cur.name in names:
+        if gs.rng.random() < 0.7:
+            rel.change(gs, cur, 8)
+            gs.say(f"{cur.name} is grinning: \"We should do that again sometime.\"")
+        else:
+            rel.change(gs, cur, -10)
+            gs.say(f"{cur.name} goes quiet afterwards. \"I thought I'd be cool with it... I'm not sure I am.\"")
+    elif cur is not None:
+        rel.caught_cheating(gs, " and ".join(sorted(names)))
+    for p in (a, b):
+        npc = npcs.npc_for(p.name)
+        if npc:
+            npcs.change_affection(gs, npc, 6)
+        else:
+            rel.change(gs, p, 6)
+    gs.date = None
+    gs.advance()
+    return None

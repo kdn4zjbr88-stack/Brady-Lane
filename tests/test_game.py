@@ -525,3 +525,81 @@ def test_neglected_baby_goes_to_other_parent_with_child_support():
         gs.baby.hungry_ticks = 3
         gs.advance()
     assert gs.baby is None and any(b.key == "support" for b in gs.bills)
+
+
+# ---- moving in, threesomes, watchable baseball, casino, sportsbook ------------------
+def test_move_in_together_splits_rent():
+    from brady import npcs, relationships as rel
+    gs = new_game()
+    jaz = npcs.NPC_BY_KEY["jaz"]
+    gs.affection["jaz"] = 90
+    rel.ask_out(gs, jaz)
+    assert rel.move_in(gs, jaz) is not None                  # too soon
+    gs.day += 2
+    assert rel.move_in(gs, jaz) is None and gs.living_together
+    rent = next(b for b in gs.bills if b.key == "rent")
+    assert rent.amount(gs) == 70
+    gs.slot = 3
+    assert jaz in npcs.npcs_in("home", gs)
+    rel.caught_cheating.__globals__  # noqa: B018 (module loaded)
+    gs.rng.random = lambda: 0.0
+    rel.caught_cheating(gs, "Somebody")
+    assert not gs.living_together and gs.relationship == ""
+
+
+def test_threesome_consent_risks_and_partner_reaction():
+    from brady import relationships as rel
+    gs = new_game()
+    a, b = partner("vagina"), Partner("Kai", 28, "penis", "Wild", "bio", 1.0, 1.0)
+    gs.condoms = 2
+    gs.rng.random = lambda: 0.0
+    assert actions.threesome_consent(gs, a, b)
+    assert actions.threesome(gs, a, b, "condom") is None and gs.condoms == 0
+    assert a.times == 1 and b.times == 1
+    gs2 = new_game(kind="vagina")
+    gs2.rng.random = lambda: 0.0
+    actions.threesome(gs2, partner("penis"), Partner("Kai", 28, "penis", "Wild", "bio", 1.0, 1.0), "none")
+    assert gs2.conception is not None and gs2.infection is not None
+    gs3 = new_game()
+    gs3.partner_obj, gs3.partner_key, gs3.relationship = a, None, "dating"
+    gs3.rng.random = lambda: 0.0
+    actions.threesome(gs3, a, b, "none")
+    assert gs3.relationship == "dating"                       # partner was part of it
+
+
+def test_watchable_game_sim_finishes_and_settles_bets():
+    from brady import baseball, casino
+    gs = new_game()
+    gs.day, gs.slot = 3, 2
+    gs.money = 1000
+    assert casino.place_bet(gs, "ballers", 100) is None and casino.place_bet(gs, "under", 50) is None
+    sim = baseball.new_watch(gs)
+    plays = []
+    while not sim.over:
+        plays.append(sim.next_play(gs.rng))
+    assert plays and sim.score["ballers"] != sim.score["opp"]
+    assert all(p.text for p in plays)
+    money = gs.money
+    baseball.finish_watched(gs, sim, "stadium")
+    assert gs.bets == [] and gs.played_today and gs.team_wins + gs.team_losses == 1
+    assert gs.money != money or gs.casino_net < 0
+
+
+def test_slots_blackjack_roulette():
+    from brady import casino
+    gs = new_game()
+    gs.money = 1000
+    reels, win = casino.spin_slots(gs, 5)
+    assert len(reels) == 3 and win == casino.slot_payout(reels, 5)
+    assert casino.slot_payout(["seven"] * 3, 5) == 250
+    bj = casino.Blackjack(bet=10)
+    bj.deal(gs)
+    while bj.state == "playing":
+        bj.stand(gs)
+    assert bj.state == "done" and bj.result
+    assert casino.hand_value([("A", "hearts"), ("K", "spades")]) == 21
+    assert casino.hand_value([("A", "hearts"), ("A", "spades"), ("9", "clubs")]) == 21
+    n, win = casino.spin_roulette(gs, "red", 10)
+    assert 0 <= n <= 36 and win in (0, 20)
+    gs.money = 5
+    assert isinstance(casino.spin_roulette(gs, "red", 10), str)

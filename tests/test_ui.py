@@ -289,3 +289,71 @@ def test_afterglow_offers_to_make_it_official():
     assert gs.relationship == "dating" and gs.partner_obj is not None
     app.phone_open, app.phone_tab = True, "matches"
     app.frame([])
+
+
+def test_watch_live_game_from_bleachers():
+    app = new_app()
+    gs = app.gs
+    gs.day, gs.slot = 3, 2
+    app.warp("ballpark")
+    stand_on(app, "bleachers")
+    app.choose(0)
+    assert app.scene == "watch"
+    for _ in range(3):
+        app.update_watch()
+        app.frame([])
+    app.play_t0 -= 10_000
+    app.update_watch()
+    app.frame([])
+    app.end_watch()
+    assert app.scene == "world" and gs.played_today
+
+
+def test_casino_games_render_and_play():
+    app = new_app()
+    gs = app.gs
+    gs.money, gs.slot = 1000, 2
+    stand_on(app, "door:casino")
+    app.choose(0)
+    assert app.room == "casino"
+    app.frame([])
+    for spot, scene in (("slots", "slots"), ("blackjack", "blackjack"), ("roulette", "roulette")):
+        stand_on(app, spot)
+        app.choose(0)
+        assert app.scene == scene
+        app.frame([])
+    app.start_casino("slots")
+    app.spin()
+    app.frame([])
+    app.start_casino("blackjack")
+    app.bj_do("deal")
+    app.frame([])
+    app.start_casino("roulette")
+    app.r_spin()
+    app.frame([])
+    app.leave_casino_game()
+    assert app.scene == "world" and gs.slot == 3
+    stand_on(app, "sportsbook")
+    app.choose(0)
+    app.choose(1)
+    assert gs.bets and gs.bets[0].amount == 25
+
+
+def test_threesome_invite_flow():
+    app = new_app(5)
+    gs = app.gs
+    gs.slot = 2
+    gs.rng.random = lambda: 0.0
+    a = actions.new_profile(gs)
+    b = actions.new_profile(gs)
+    gs.matches += [a, b]
+    gs.date, gs.date_place = a, "apartments"
+    gs.condoms = 4
+    app.warp("apartments")
+    stand_on(app, "bed")
+    labels = [o.label for o in app.active_popup().options]
+    app.choose(labels.index("Invite a third person"))
+    app.choose(0)                     # invite b
+    assert app.popup.title.startswith("You,")
+    app.choose(0)                     # condoms for everyone
+    assert gs.condoms == 2 and gs.date is None

@@ -45,6 +45,7 @@ Walk up to a door, furniture, a resident or an event and choices pop up.
 | Club Velvet | Evening only, no babies: drinks with Rocco, dancing, chatting people up. Job: bartender |
 | Ballers Stadium | Watch games, batting practice, play in games (Coach Rod). Job: concessions |
 | Screw & Nail | Home upgrades (Mandy) |
+| Big Balls Casino | Afternoon to night: slots, blackjack with Lucky, roulette and a sportsbook. Job: card dealer |
 | Apartments | Your date's bedroom, unlocked when someone is expecting you |
 | Rock Solid Jewelers | Engagement rings and necklaces (Goldie) |
 | Petal Pushers | Roses, chocolates, teddy bears to give as gifts (Fern) |
@@ -67,6 +68,12 @@ Talking raises affection. Then you can **Flirt** (a charm check, once a day), **
 
 Right after hooking up with anyone (a resident, a Spark match or someone from the club) you can ask them to be your **boyfriend/girlfriend**; chemistry and charm decide the answer. You can also ask a resident while chatting once they're at 65+ affection. Partners text you, miss you if you ignore them for 3 days, love gifts (double affection) and will dump you if they catch you cheating. Buy a ring at Rock Solid, wait at least 3 days together, reach 85+ affection and **propose**. Then get married at Genitopia Chapel: your spouse moves in (home in the evenings), chips in money every day, helps with the baby and halves your rent. Partners you met on Spark or at the club can be proposed to in the bedroom.
 
+## Moving in and threesomes
+
+Once you've been together 2+ days and they're at 75+ affection, ask your boyfriend/girlfriend to **move in** (while chatting, or in the bedroom). They're home in the evenings, split the rent, do chores and help with the baby and pets. Break up and they move out.
+
+On any date you can **invite a third person** from your Spark matches. Both have to agree (wild and flirty types are more up for it). Condoms for everyone takes two; going without means double the STI and pregnancy risk. If you're seeing someone who isn't part of it, they're very likely to find out.
+
 ## Pets
 
 Adopt up to two pets at Nuts & Eggs and name them. They follow you around, need feeding and playtime (B), and keep your mood up when they're happy.
@@ -77,7 +84,7 @@ Six jobs, each with its own hours, pay and perk; apply at the workplace (some ne
 
 ## Baseball
 
-The Genitopia Ballers play every 3rd day in the evening. Watch from the bleachers, take batting practice in the cage, or step up to home plate and play: press SPACE to swing as the pitch arrives (fastball, changeup, curveball). Wins pay a bonus and make you famous, which adds charm.
+The Genitopia Ballers play every 3rd day in the evening. **Watch the game live** from the bleachers (or on your giant TV): every pitch, hit and runner on the bases, with a line score and play-by-play; SPACE fast-forwards, S skips to the end. Or bet on it at the casino sportsbook (winner or over/under 8.5 runs). You can also take batting practice in the cage, or step up to home plate and play: press SPACE to swing as the pitch arrives (fastball, changeup, curveball). Wins pay a bonus and make you famous, which adds charm.
 
 ## House upgrades
 

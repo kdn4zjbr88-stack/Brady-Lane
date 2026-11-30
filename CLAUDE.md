@@ -1,0 +1,65 @@
+# Brady (Genitopia) — project notes for Claude
+
+Adults-only cartoon life sim in pygame-ce, set in the town of **Genitopia**. The player is a penis or vagina mascot
+who must survive **100 days** (food, water, sleep, bills), work, date, raise kids, gamble, fight in wars, etc.
+Owner plays on a Mac via the browser link; keep everything playable there.
+
+## Ground rules agreed with the owner (keep honouring these)
+- All characters are adults. Sexual content is **non-explicit**: hookups/threesomes fade to black.
+- Pregnancy choices are framed as contraception (condom / pull out / finish inside), never explicit "where to finish".
+- The baby is a normal cartoon baby (never a genital shape). Pets (testicles, ovaries, sperm) are fine.
+- Violence is cartoonish: enemies vanish in a "POOF!". Abortion care is handled factually and supportively.
+- No outlines in art; soft shading; keep new assets consistent with `art.py` / `scenery.py` style.
+
+## How the owner plays / ships
+- Web: https://kdn4zjbr88-stack.github.io/Brady-Lane/ (GitHub Pages serves `docs/index.html`).
+- Also send them `Play Brady.html` (single file, opens in a browser) via SendUserFile after each update.
+- Rebuild both with: `pip install pygbag && python tools/make_single_html.py` (bundles only `main.py` + `brady/`,
+  embeds the archive, forces a 16:9 fullscreen canvas, writes `Play Brady.html` and `docs/index.html`).
+- Verify in headless Chromium by loading the HTML from `file://`, waiting ~25s, clicking, screenshotting.
+- Desktop: `python main.py` (F11 fullscreen). Mac launcher `Play Brady.command` (Gatekeeper blocks it; prefer HTML).
+- Repo: github.com/kdn4zjbr88-stack/Brady-Lane, branch `main`. Commit + push after each feature batch.
+- Tests: `python -m pytest -q` (logic tests + headless UI tests with SDL_VIDEODRIVER=dummy). Keep them green.
+
+## Code map (`brady/`)
+- `model.py` GameState: stats (health, hydration, hygiene, energy, fullness, mood), time (4 slots/day), death causes,
+  pregnancy/baby, relationships, military ranks, stocks, body fat/muscle, etc. `advance()` drives everything.
+- `actions.py` most player actions (eat, shower, sleep, hook_up, threesome, clinic, abortion, piercings, drinks...).
+- `jobs.py` jobs (incl. mini-game jobs: cook→kitchen, soldier→range, pilot→flight), pay, raises, degrees.
+- `military.py` deployments, missions, medals, KIA/wounded, ranks & promotions, insignia.
+- `relationships.py` going steady (residents or Spark/club partners), gifts, move-in, proposals, weddings, cheating.
+- `npcs.py` residents, daily/topical dialogue, gossip, romance (flirt/date/invite), decliners (Granny, Dr. Ova, Boss,
+  Reverend, Professor). `texting.py` partner texts. `university.py` majors/quizzes/degrees.
+- `cycle.py` menstrual cycle · `bills.py` weekly bills · `pets.py` · `shops.py` (boutique accessories, gym)
+- `baseball.py` Ballers + watchable GameSim · `football.py` college/pro teams, sim, kicking · `casino.py` slots,
+  blackjack, roulette, sportsbook · `stocks.py` market · `events.py` random town events · `upgrades.py` house upgrades
+- `world.py` town layout (3500x3300), buildings, interiors (furniture kinds, hotspots, upgrade-gated items).
+- `art.py` supersampled cached mascot sprites (fat/muscle/uniform/medals/rank/belly/accessories), baby, pets.
+- `scenery.py` town & room painters, lights, rain, stadiums, fort, etc.
+- `ui.py` App (scenes, HUD, hotspot pop-ups via `options_for`, phone apps: Spark/Matches/Texts/Stocks/Bills/Cycle).
+  Mixins: `ui_games.py` (watch baseball, casino), `ui_work.py` (kitchen/range/flight), `ui_war.py`
+  (deploy/combat/dogfight), `ui_football.py` (watch/kick).
+- `tools/make_single_html.py` web build · `tools/serve_web.py` local server with /cdn relay.
+
+## Owner's requests so far (in order, all implemented)
+1. Start project "Brady"; sex-themed desktop management game; penis or vagina character (dark skin/black hair option).
+2. Spicier (non-explicit), pregnancy risk via contraception choice, piercings, walkable town with buildings, pop-up
+   choices, Spark swipe dating app.
+3. Browser playable (pygbag), pushed to GitHub, Mac launcher, single-file HTML, GitHub Pages link.
+4. Soft realistic art, legs, pregnancy belly/cravings/illness/labor, customizable baby, town events, NPC dialogue,
+   town named Genitopia.
+5. Daily-changing dialogue, date/hook up with residents, more jobs, bills, menstrual cycle, baseball + stadium,
+   house upgrades.
+6. Fullscreen/widescreen fix, abortion option, pets (testicles/ovaries/sperm), boyfriend/girlfriend, marriage,
+   more buildings & shops.
+7. Ask hookups to go steady; penis-player dads raise the baby.
+8. Move in together, threesomes, watchable baseball, casino + sports betting.
+9. Military base (soldier/pilot mini-games), instant move-in, texting partner (daytime replies), diner cook
+   mini-game, fat/muscles/veins, university for better jobs.
+10. Deployments + combat missions, medals, uniforms, college & pro football, death by hunger/thirst/exhaustion
+    and in war.
+11. Military promotions, stockbroker job + stock market, daytime hookups, 100-day game.
+
+## Open notes
+- The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.
+- Menstrual cycle is compressed to 10 days; could be lengthened now that the game is 100 days.

@@ -897,17 +897,9 @@ def paint_furniture(s, kind, r, rng):
                 pygame.draw.circle(s, col, c, rad)
         grad(s, (r.x, r.bottom - 20, r.w, 20), (120, 110, 80), (90, 82, 60), 4)
     elif kind == "jet":
-        cx, cy = r.centerx, r.centery
-        body = [(cx - 190, cy), (cx - 120, cy - 22), (cx + 150, cy - 18), (cx + 200, cy), (cx + 150, cy + 18), (cx - 120, cy + 22)]
-        alpha_ellipse(s, (0, 0, 0, 60), (cx - 180, cy + 40, 380, 50))
-        pygame.draw.polygon(s, (140, 150, 160), [(cx - 20, cy - 18), (cx + 60, cy - 120), (cx + 100, cy - 120), (cx + 70, cy - 18)])
-        pygame.draw.polygon(s, (140, 150, 160), [(cx - 20, cy + 18), (cx + 60, cy + 120), (cx + 100, cy + 120), (cx + 70, cy + 18)])
-        pygame.draw.polygon(s, (160, 170, 180), body)
-        pygame.draw.polygon(s, (130, 140, 150), [(cx + 140, cy - 16), (cx + 175, cy - 60), (cx + 195, cy - 60), (cx + 185, cy - 8)])
-        pygame.draw.ellipse(s, (60, 120, 170), (cx - 150, cy - 12, 60, 24))
-        pygame.draw.ellipse(s, (150, 200, 235), (cx - 140, cy - 8, 22, 8))
-        t = font(14).render("GENITOPIA AIR FORCE", True, (60, 70, 80))
-        s.blit(t, t.get_rect(center=(cx + 20, cy)))
+        jet_top(s, r, "airforce")
+        t = font(14).render("GENITOPIA AIR FORCE", True, (60, 70, 90))
+        s.blit(t, t.get_rect(center=(r.centerx - 10, r.bottom + 4)))
     elif kind == "crates":
         for i in range(3):
             cr = pygame.Rect(r.x + (i % 2) * r.w // 2, r.y + (i // 2) * r.h // 2, r.w // 2 - 4, r.h // 2 - 4)
@@ -1470,10 +1462,11 @@ def paint_extra(s, kind, r, rng) -> bool:
         for side in (-1, 1):
             grad(s, (r.centerx + side * 30 - 12, r.y + 60, 24, 12), (60, 60, 66), (40, 40, 44), 4)
     elif kind == "navyjet":
-        paint_furniture(s, "jet", r.inflate(-40, -60), rng)
-        alpha_rect(s, (30, 40, 80, 255), (r.centerx - 100, r.centery - 12, 220, 26), 6)
+        grad(s, r, (95, 100, 108), (70, 74, 80), 8)                 # a slice of carrier deck
+        pygame.draw.line(s, (240, 210, 80), (r.x + 10, r.bottom - 20), (r.right - 10, r.y + 20), 3)
+        jet_top(s, r.inflate(-40, -40), "navy")
         t = font(13).render("GENITOPIA NAVY", True, (240, 240, 240))
-        s.blit(t, t.get_rect(center=(r.centerx + 10, r.centery + 1)))
+        s.blit(t, t.get_rect(center=(r.centerx, r.bottom - 14)))
     elif kind == "anchor":
         cx, cy = r.centerx, r.centery
         alpha_ellipse(s, (0, 0, 0, 50), (r.x, r.bottom - 14, r.w, 16))
@@ -1489,3 +1482,265 @@ def paint_extra(s, kind, r, rng) -> bool:
     else:
         return False
     return True
+
+
+# ---- realistic jets ---------------------------------------------------------------------
+JET_LIVERY = {  # body, dark, tail flash
+    "airforce": ((150, 158, 170), (110, 118, 130), (60, 110, 200)),
+    "navy": ((128, 140, 158), (92, 104, 122), (230, 190, 70)),
+    "enemy": ((150, 82, 80), (100, 52, 52), (30, 30, 34)),
+}
+
+
+def _shaded_poly(surf, pts, top, bottom, light=None):
+    """Fill a polygon with a vertical gradient (no outline)."""
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    box = pygame.Rect(int(min(xs)), int(min(ys)), int(max(xs) - min(xs)) + 2, int(max(ys) - min(ys)) + 2)
+    if box.w < 2 or box.h < 2:
+        return
+    mask = pygame.Surface(box.size, pygame.SRCALPHA)
+    pygame.draw.polygon(mask, (255, 255, 255, 255), [(x - box.x, y - box.y) for x, y in pts])
+    g = grad_surface(box.size, top, bottom)            # already SRCALPHA and opaque
+    g.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    surf.blit(g, box.topleft)
+
+
+def _jet_sprite(livery):
+    """A modern twin-tail fighter seen from the side, nose pointing right, painted at 2x then cached."""
+    key = ("jetsprite", livery)
+    if key in _cache:
+        return _cache[key]
+    body, dark, flash = JET_LIVERY[livery]
+    k = 2
+    W_, H_ = 260 * k, 110 * k
+    s = pygame.Surface((W_, H_), pygame.SRCALPHA)
+    P = lambda pts: [(x * k, y * k) for x, y in pts]  # noqa: E731
+    # far wing and far tail (in shadow, behind the fuselage)
+    _shaded_poly(s, P([(84, 50), (150, 47), (168, 50), (110, 34), (96, 34)]), shade(dark, 0.9), shade(dark, 0.75))
+    _shaded_poly(s, P([(30, 46), (46, 12), (62, 12), (76, 44)]), shade(dark, 0.95), shade(dark, 0.8))
+    # horizontal stabilizer (far)
+    _shaded_poly(s, P([(16, 54), (44, 52), (56, 56), (22, 58)]), shade(dark, 0.9), dark)
+    # fuselage
+    fus = [(14, 48), (40, 44), (90, 41), (150, 39), (182, 36), (204, 40), (226, 47), (250, 53), (226, 58),
+           (196, 61), (150, 64), (90, 66), (40, 64), (14, 60)]
+    _shaded_poly(s, P(fus), shade(body, 1.18), shade(body, 0.72))
+    # nose radome, slightly darker
+    _shaded_poly(s, P([(226, 47), (250, 53), (226, 58), (220, 53)]), shade(dark, 1.1), shade(dark, 0.8))
+    # intake under the cockpit
+    _shaded_poly(s, P([(132, 58), (168, 56), (172, 64), (136, 66)]), (60, 64, 72), (30, 32, 38))
+    # near wing: swept delta below the fuselage (3/4 view)
+    _shaded_poly(s, P([(72, 60), (150, 58), (164, 61), (108, 88), (86, 88)]), shade(body, 1.05), shade(body, 0.7))
+    alpha_rect(s, (255, 255, 255, 40), (90 * k, 61 * k, 60 * k, 2 * k))
+    # missile under the wing
+    grad(s, (96 * k, 80 * k, 44 * k, 5 * k), (245, 245, 245), (190, 190, 195), 3 * k)
+    pygame.draw.polygon(s, (220, 60, 60), P([(140, 80), (148, 82.5), (140, 85)]))
+    # near tail fin with a colour flash and a roundel
+    _shaded_poly(s, P([(18, 48), (34, 6), (52, 6), (66, 44)]), shade(body, 1.1), shade(body, 0.8))
+    _shaded_poly(s, P([(30, 16), (34, 6), (52, 6), (48, 16)]), shade(flash, 1.15), shade(flash, 0.85))
+    if livery == "enemy":
+        pygame.draw.circle(s, (30, 30, 34), (44 * k, 30 * k), 6 * k)
+        pygame.draw.circle(s, (210, 60, 60), (44 * k, 30 * k), 3 * k)
+    else:
+        pygame.draw.circle(s, (40, 70, 150), (44 * k, 30 * k), 6 * k)
+        pygame.draw.circle(s, (245, 245, 245), (44 * k, 30 * k), 3.5 * k)
+        pygame.draw.circle(s, (210, 50, 60), (44 * k, 30 * k), 1.6 * k)
+    # near horizontal stabilizer
+    _shaded_poly(s, P([(8, 58), (40, 55), (54, 60), (14, 64)]), shade(body, 1.0), shade(body, 0.72))
+    # engine nozzle
+    _shaded_poly(s, P([(4, 49), (16, 47), (16, 61), (4, 59)]), (90, 86, 82), (45, 42, 40))
+    # bubble canopy with a glint
+    _shaded_poly(s, P([(176, 38), (186, 28), (204, 28), (216, 40), (196, 41)]), (120, 175, 215), (40, 70, 110))
+    pygame.draw.polygon(s, (230, 245, 255), P([(188, 31), (198, 30), (192, 36)]))
+    # panel lines and highlight (soft, no outlines)
+    for x in (70, 120, 170):
+        alpha_rect(s, (0, 0, 0, 28), (x * k, 43 * k, 1 * k, 20 * k))
+    alpha_rect(s, (255, 255, 255, 55), (40 * k, 43 * k, 160 * k, 2 * k), k)
+    if livery == "navy":
+        t = font(9 * k).render("NAVY", True, (40, 50, 80))
+        s.blit(t, (96 * k, 47 * k))
+    s = pygame.transform.smoothscale(s, (260, 110))
+    _cache[key] = s
+    return s
+
+
+def jet_side(surf, center, scale=1.0, livery="airforce", facing=1, pitch=0.0, ticks=0, burner=True):
+    """Draw a jet centred at `center`. pitch in degrees (+ = nose up)."""
+    key = ("jet", livery, round(scale, 2), facing)
+    spr = _cache.get(key)
+    if spr is None:
+        base = _jet_sprite(livery)
+        spr = pygame.transform.smoothscale(base, (int(260 * scale), int(110 * scale)))
+        if facing < 0:
+            spr = pygame.transform.flip(spr, True, False)
+        _cache[key] = spr
+    img = spr
+    if abs(pitch) > 1:
+        img = pygame.transform.rotate(spr, pitch * facing)
+    r = img.get_rect(center=center)
+    if burner:                                            # afterburner flicker behind the nozzle
+        fl = 0.8 + 0.2 * math.sin(ticks / 30)
+        ang = math.radians(pitch * facing)
+        nx = center[0] - facing * math.cos(ang) * 126 * scale
+        ny = center[1] + math.sin(ang) * 126 * scale * facing + 0 * scale
+        L = 46 * scale * fl
+        for i, col in enumerate(((255, 150, 50), (255, 210, 90), (255, 250, 210))):
+            w = (10 - i * 3) * scale
+            alpha_ellipse(surf, (*col, 150 + i * 40), (nx - (L if facing > 0 else 0) * (1 - i * 0.25),
+                                                      ny - w / 2, L * (1 - i * 0.25), w))
+    surf.blit(img, r)
+
+
+def bomber_side(surf, center, scale=1.0, ticks=0):
+    """The Raiders' big four-engine jet bomber, flying left."""
+    key = ("bomber", round(scale, 2))
+    spr = _cache.get(key)
+    if spr is None:
+        k = 2
+        s = pygame.Surface((300 * k, 120 * k), pygame.SRCALPHA)
+        P = lambda pts: [((300 - x) * k, y * k) for x, y in pts]  # noqa: E731  (mirrored: nose left)
+        body, dark = (140, 120, 115), (95, 78, 74)
+        _shaded_poly(s, P([(120, 52), (190, 50), (214, 40), (224, 42), (200, 56)]), shade(dark, 0.95), dark)
+        _shaded_poly(s, P([(10, 52), (40, 46), (240, 44), (284, 54), (240, 66), (40, 68), (10, 62)]),
+                     shade(body, 1.15), shade(body, 0.72))
+        _shaded_poly(s, P([(270, 50), (284, 54), (270, 60)]), (60, 70, 90), (30, 36, 50))
+        _shaded_poly(s, P([(100, 62), (200, 60), (150, 104), (126, 104)]), shade(body, 1.0), shade(body, 0.68))
+        for ex, ey in ((128, 68), (146, 82)):
+            grad(s, ((300 - ex - 34) * k, ey * k, 34 * k, 10 * k), (90, 86, 82), (50, 48, 46), 4 * k)
+        _shaded_poly(s, P([(12, 50), (24, 12), (44, 12), (60, 46)]), shade(body, 1.05), shade(body, 0.75))
+        pygame.draw.circle(s, (30, 30, 34), ((300 - 34) * k, 30 * k), 7 * k)
+        pygame.draw.circle(s, (210, 60, 60), ((300 - 34) * k, 30 * k), 3.5 * k)
+        alpha_rect(s, (255, 255, 255, 50), (60 * k, 47 * k, 200 * k, 2 * k), k)
+        spr = pygame.transform.smoothscale(s, (int(300 * scale), int(120 * scale)))
+        _cache[key] = spr
+    surf.blit(spr, spr.get_rect(center=center))
+
+
+def jet_top(s, r, livery="airforce"):
+    """A parked fighter seen from above (Fort Genitopia, the carrier deck)."""
+    body, dark, flash = JET_LIVERY[livery]
+    cx, cy = r.centerx, r.centery
+    L = min(r.w / 2, 210)
+    sc = L / 200
+    P = lambda pts: [(cx + x * sc, cy + y * sc) for x, y in pts]  # noqa: E731
+    alpha_ellipse(s, (0, 0, 0, 60), (cx - 180 * sc, cy - 20 * sc + 30, 380 * sc, 90 * sc))
+    for side in (-1, 1):
+        _shaded_poly(s, P([(-30, 14 * side), (40, 18 * side), (-10, 120 * side), (-50, 120 * side), (-70, 18 * side)]) if
+                     side > 0 else P([(-70, -18), (-50, -120), (-10, -120), (40, -18), (-30, -14)]),
+                     shade(body, 1.05), shade(body, 0.78))
+        _shaded_poly(s, P([(-190, 10 * side), (-150, 10 * side), (-130, 60 * side), (-170, 62 * side)]) if side > 0 else
+                     P([(-170, -62), (-130, -60), (-150, -10), (-190, -10)]), shade(body, 1.0), shade(body, 0.75))
+        _shaded_poly(s, P([(-160, 16 * side), (-110, 16 * side), (-120, 24 * side), (-165, 24 * side)]) if side > 0 else
+                     P([(-165, -24), (-120, -24), (-110, -16), (-160, -16)]), shade(flash, 1.1), shade(flash, 0.8))
+    _shaded_poly(s, P([(-200, -14), (60, -20), (150, -12), (205, 0), (150, 12), (60, 20), (-200, 14)]),
+                 shade(body, 1.2), shade(body, 0.8))
+    _shaded_poly(s, P([(170, -6), (205, 0), (170, 6)]), shade(dark, 1.1), dark)
+    pygame.draw.ellipse(s, (60, 110, 160), (cx + 90 * sc, cy - 9 * sc, 60 * sc, 18 * sc))
+    pygame.draw.ellipse(s, (200, 230, 250), (cx + 110 * sc, cy - 6 * sc, 18 * sc, 6 * sc))
+    for side in (-1, 1):
+        pygame.draw.circle(s, (40, 70, 150), (cx - 20 * sc, cy + 70 * side * sc), 9 * sc)
+        pygame.draw.circle(s, (245, 245, 245), (cx - 20 * sc, cy + 70 * side * sc), 5 * sc)
+    for side in (-1, 1):
+        pygame.draw.circle(s, (70, 66, 62), (cx - 202 * sc, cy + 7 * side * sc), 7 * sc)
+
+
+# ---- your house's exterior upgrades ------------------------------------------------------
+EXT_REGION = pygame.Rect(0, 60, 720, 680)
+
+
+def home_exterior(owned: tuple):
+    """(ground layer, house layer) surfaces covering EXT_REGION for the exterior upgrades you own."""
+    key = ("homeext", owned)
+    if key in _cache:
+        return _cache[key]
+    from .upgrades import FENCE, GARAGE, POOL, SWING
+    from .world import BUILDING_BY_KEY
+    ox, oy = EXT_REGION.topleft
+    ground = pygame.Surface(EXT_REGION.size, pygame.SRCALPHA)
+    house = pygame.Surface(EXT_REGION.size, pygame.SRCALPHA)
+    R = lambda r: pygame.Rect(r).move(-ox, -oy)  # noqa: E731
+    home = BUILDING_BY_KEY["home"]
+    if "pool" in owned:
+        p = R(POOL)
+        alpha_rect(ground, (0, 0, 0, 50), p.inflate(22, 22).move(4, 6), 26)
+        grad(ground, p.inflate(20, 20), (235, 232, 222), (205, 200, 190), 26)
+        grad(ground, p, (110, 200, 235), (40, 130, 200), 20)
+        for i in range(1, 4):
+            alpha_rect(ground, (255, 255, 255, 60), (p.x + 14, p.y + i * p.h // 4, p.w - 28, 3), 2)
+        rng = random.Random(5)
+        for _ in range(16):
+            alpha_rect(ground, (255, 255, 255, 70), (rng.randint(p.x + 8, p.right - 30), rng.randint(p.y + 8, p.bottom - 10),
+                                                     rng.randint(10, 24), 2), 1)
+        for dx in (0, 14):
+            pygame.draw.rect(ground, (200, 200, 205), (p.right - 30 + dx, p.y - 8, 4, 24), border_radius=2)
+        pygame.draw.circle(ground, (240, 90, 90), (p.x + 50, p.y + 70), 14, 7)                 # float ring
+    if "patio" in owned:
+        sw = R(SWING)
+        deck = sw.inflate(50, 50)
+        alpha_rect(ground, (0, 0, 0, 50), deck.move(4, 6), 6)
+        for y in range(deck.y, deck.bottom, 10):
+            grad(ground, (deck.x, y, deck.w, 9), (185, 140, 95), (150, 110, 72))
+        grad(ground, (sw.x + 6, sw.y + 14, sw.w - 12, 18), (240, 235, 225), (205, 198, 185), 6)    # swing seat
+        grad(ground, (sw.x + 6, sw.y + 4, sw.w - 12, 10), (225, 120, 130), (190, 90, 100), 4)     # cushion
+        for x in (sw.x, sw.right - 6):
+            pygame.draw.rect(ground, (120, 90, 60), (x, sw.y - 12, 6, sw.h + 10), border_radius=2)
+        pygame.draw.rect(ground, (120, 90, 60), (sw.x, sw.y - 14, sw.w, 6), border_radius=2)
+        for i, col in enumerate(((250, 220, 120), (250, 180, 200), (180, 220, 250), (250, 220, 120))):
+            ball(ground, col, (deck.x + 10 + i * (deck.w - 20) // 3, deck.y + 6), 4, steps=3)       # string lights
+    if "garden" in owned:
+        rng = random.Random(11)
+        for y in range(330, 610, 20):                                                           # hedge row
+            ball(ground, (60 + rng.randint(-8, 8), 120 + rng.randint(-10, 10), 58), (176 - ox, y - oy), 13, steps=6)
+        for x, y in ((300, 668), (460, 668)):                                                   # topiary
+            pygame.draw.rect(ground, (110, 80, 55), (x - ox - 3, y - oy - 2, 6, 14))
+            ball(ground, (70, 135, 65), (x - ox, y - oy - 14), 14, steps=6)
+        bed = R((230, 248, 200, 30))
+        grad(ground, bed, (110, 80, 55), (85, 60, 40), 8)
+        for _ in range(40):
+            cx, cy = rng.randint(bed.x + 4, bed.right - 4), rng.randint(bed.y + 4, bed.bottom - 4)
+            ball(ground, rng.choice([(235, 90, 130), (250, 210, 80), (170, 120, 230), (250, 250, 250)]), (cx, cy), 4,
+                 steps=3)
+    if "fence" in owned:
+        for f in FENCE:
+            r = R(f)
+            if r.w > r.h:
+                pygame.draw.rect(ground, (235, 235, 230), (r.x, r.y + 2, r.w, 4), border_radius=2)
+                for x in range(r.x, r.right, 12):
+                    grad(ground, (x, r.y - 14, 8, 22), (252, 252, 250), (215, 215, 210), 3)
+            else:
+                for y in range(r.y, r.bottom, 12):
+                    grad(ground, (r.x, y, 8, 10), (252, 252, 250), (215, 215, 210), 3)
+    # the house layer: drawn in depth order so it hides people standing behind it
+    if "paint" in owned:
+        b = Building("home", "Home", home.rect.move(-ox, -oy), (178, 208, 228), (70, 80, 110), "bottom")
+        _building(house, b)
+        for w in window_rects(b):
+            for side in (-1, 1):
+                sx = w.x - 14 if side < 0 else w.right + 4
+                grad(house, (sx, w.y - 2, 10, w.h + 4), (50, 70, 120), (35, 50, 90), 2)
+        d = _door_rect(b)
+        grad(house, d, (200, 60, 70), (150, 40, 50), 4)
+        pygame.draw.circle(house, (240, 210, 110), (d.right - 12, d.centery), 4)
+    if "solar" in owned:
+        roof = _layout(home)[0].move(-ox, -oy)
+        for row in range(2):
+            for col in (0, 1, 4, 5):               # leave the middle clear for the "Home" sign
+                pr = pygame.Rect(roof.x + 26 + col * 52, roof.y + 12 + row * 44, 48, 38)
+                grad(house, pr, (40, 60, 110), (20, 30, 60), 3)
+                for i in range(1, 3):
+                    pygame.draw.line(house, (80, 100, 150), (pr.x + i * pr.w // 3, pr.y), (pr.x + i * pr.w // 3, pr.bottom))
+                alpha_rect(house, (255, 255, 255, 40), (pr.x + 3, pr.y + 3, pr.w - 6, 5), 2)
+    if "garage" in owned:
+        g = R(GARAGE)
+        pygame.draw.rect(ground, PAVEMENT, (g.x + 6, g.bottom, g.w - 12, 732 - (GARAGE[1] + GARAGE[3])))
+        soft_shadow(house, g, (8, 10), 70, 6, 2)
+        wall = (178, 208, 228) if "paint" in owned else home.wall
+        roof_c = (70, 80, 110) if "paint" in owned else home.roof
+        grad(house, (g.x - 4, g.y, g.w + 8, 50), shade(roof_c, 1.15), shade(roof_c, 0.75), 6)
+        grad(house, (g.x, g.y + 50, g.w, g.h - 50), shade(wall, 1.04), shade(wall, 0.84))
+        door = pygame.Rect(g.x + 12, g.y + 66, g.w - 24, g.h - 66)
+        grad(house, door, (235, 235, 232), (200, 200, 196), 3)
+        for y in range(door.y + 10, door.bottom, 14):
+            alpha_rect(house, (0, 0, 0, 30), (door.x, y, door.w, 2))
+    out = (ground, house)
+    _cache[key] = out
+    return out

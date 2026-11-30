@@ -16,8 +16,13 @@ class Bill:
     left: int = 0          # payments left on a loan (0 = it never ends)
 
     def amount(self, gs) -> int:
-        extra = 6 * len(gs.upgrades) if self.key == "utilities" else 0
+        from .upgrades import interior_count
+        extra = 6 * interior_count(gs) if self.key == "utilities" else 0
         base = self.base // 2 if self.key == "rent" and gs.living_together else self.base
+        if self.key == "utilities" and "solar" in gs.upgrades:
+            base, extra = base // 2, extra // 2
+        if self.key == "insurance" and "garage" in gs.upgrades:
+            base = int(base * 0.75)
         return base + extra + (LATE_FEE if self.late else 0)
 
     def overdue(self, gs) -> int:

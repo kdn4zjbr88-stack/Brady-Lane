@@ -224,6 +224,8 @@ def hook_up(gs: GameState, p: Partner, method: str) -> str | None:
     if not npcs.npc_for(p.name):
         relationships.change(gs, p, 10)
     relationships.chat_with_partner(gs, p)
+    if relationships.is_partner(gs, p):
+        relationships.fulfill(gs, "night")
     relationships.caught_cheating(gs, p.name)
     gs.advance()
     return None

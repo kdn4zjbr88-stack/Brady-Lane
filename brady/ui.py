@@ -21,6 +21,7 @@ from .ui_work import WorkMixin
 from .ui_war import WarMixin
 from .ui_football import FootballMixin
 from .ui_life import LifeMixin
+from .ui_missions import MissionsMixin
 from .world import BUILDING_BY_KEY, BUILDINGS, FOUNTAIN, ROOMS, TOWN_SIZE, Hotspot, town_solids
 
 W, H = 1280, 720          # 16:9 widescreen (matches the browser canvas, scales to fullscreen)
@@ -145,7 +146,7 @@ def panel(surf, rect, alpha=215, radius=16):
     scenery.alpha_rect(surf, (22, 18, 30, alpha), rect, radius)
 
 
-class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
+class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMixin):
     PHONE = pygame.Rect(W - 400, 80, 360, 600)
 
     def __init__(self, seed=None):
@@ -354,7 +355,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
         return TOWN_SIZE if self.room == "town" else ROOMS[self.room].size
 
     def solids(self):
-        return town_solids() if self.room == "town" else ROOMS[self.room].solids(self.gs.upgrades)
+        if self.room == "town":
+            return town_solids() + [pygame.Rect(r) for r in upgrades.exterior_solids(self.gs)]
+        return ROOMS[self.room].solids(self.gs.upgrades)
 
     def npc_pos(self, n: npcs.Npc):
         if not n.patrol:
@@ -570,8 +573,12 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
                 game = {"kitchen": " · cook the orders", "range": " · target practice",
                         "flight": " · fly the mission"}.get(job.minigame, "")
                 title = f"{military.rank_title(gs)}, {job.title}" if job.key in military.RANKS else job.title
-                out.append(Option(f"Work a shift (~${jobs.pay_for(gs)})", f"{title} · {hours}{game}",
+                out.append(Option(f"Work a shift (~${jobs.pay_for(gs)})", f"{title} · {hours} · {jobs.pension_status(gs)}",
                                   self.begin_shift if ok else None))
+                weekly = jobs.pension_for(gs, jobs.employer(job.key))
+                if weekly:
+                    out.append(Option("Retire with your pension", f"${weekly}/week for life · leaves this job",
+                                      self.do(jobs.retire)))
             else:
                 need = f" · needs charm {job.min_charm}" if job.min_charm else ""
                 if job.degree == "any":
@@ -757,6 +764,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
         def couch(g):
             relationships.change(g, who, 5)
             relationships.chat_with_partner(g, who)
+            relationships.fulfill(g, "cuddle")
             g.adjust(mood=12, energy=5)
             g.say(f"You and {who.name} cuddle on the couch and argue about what to watch.")
             g.advance()
@@ -766,11 +774,30 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
             self.popup = None
             self.show_toast(f"{who.name} heads to the bedroom. Meet them at your bed.", GOOD)
 
-        opts = [Option("Kiss", "+Mood", self.do(kiss)), Option("Cuddle on the couch", "+Mood, +Energy", self.do(couch)),
-                Option("Go to bed together", "Meet at your bed", bed)]
+        R = relationships
+        h = gs.rel_health
+        text = f"Relationship: {R.health_label(h)} ({int(h)}/100)"
+        if gs.quarrel:
+            text += f" · You're fighting about {R.QUARREL_SHORT[gs.quarrel]}."
+            opts = [Option("Apologize", "+Relationship, swallow your pride", self.do(R.make_up, "apologize")),
+                    Option("Talk it through", "Could fix it for good... or make it worse", self.do(R.make_up, "talk")),
+                    Option("Give them space", "Cools off, fixes nothing", self.do(R.make_up, "space"))]
+        else:
+            if gs.wish and gs.wish_day == gs.day:
+                text += f" · They'd love: {R.WISHES[gs.wish][0].lower()}."
+            opts = [Option("Kiss", "+Mood", self.do(kiss)),
+                    Option("Cuddle on the couch", "+Mood, +Energy", self.do(couch)),
+                    Option("Talk about your day", "+Relationship · once a day",
+                           self.do(R.talk_about_day) if gs.talk_day != gs.day else None),
+                    Option("Cook dinner together", "Uses a meal kit or $8 · +Relationship", self.do(R.cook_together)),
+                    Option("Do the chores together", "+Relationship · once a day",
+                           self.do(R.chores_together) if gs.chores_day != gs.day else None),
+                    Option(f"Date night out (${R.DATE_NIGHT_PRICE})", "Evenings · +Relationship, +Mood",
+                           self.do(R.date_night) if gs.slot in (2, 3) and gs.date_night_day != gs.day else None),
+                    Option("Go to bed together", "Meet at your bed", bed)]
         if relationships.is_npc(who):
             opts.append(Option("Chat", who.role, lambda: self.talk(who.key)))
-        return Popup(f"Your {word} {who.name}", opts)
+        return Popup(f"Your {word} {who.name}", opts, text=text)
 
     def pick_third(self, a):
         gs = self.gs
@@ -1051,10 +1078,29 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
                        self.do(A.get_piercing, n) if n not in gs.piercings else None)
                 for n, (_, c) in PIERCINGS.items()] + self.job_options("studio") + self.chat_option(spot))
         if key == "hardware":
+            def catalog(title, items):
+                def run():
+                    self.popup = Popup(title, [
+                        Option(u.name, f"${u.price:,} · {u.blurb}" if u.key not in gs.upgrades else "Owned",
+                               self.do(upgrades.buy, u.key) if u.key not in gs.upgrades else None)
+                        for u in items.values()], anchor=spot.zone)
+                return run
+            n_in = sum(k in gs.upgrades for k in upgrades.UPGRADES)
+            n_out = sum(k in gs.upgrades for k in upgrades.EXTERIOR)
             return Popup("Screw & Nail: home upgrades", [
-                Option(u.name, f"${u.price} · {u.blurb}" if u.key not in gs.upgrades else "Owned",
-                       self.do(upgrades.buy, u.key) if u.key not in gs.upgrades else None)
-                for u in upgrades.UPGRADES.values()] + self.chat_option(spot))
+                Option("Inside the house", f"Bed, kitchen, TV, hot tub... ({n_in}/{len(upgrades.UPGRADES)} owned)",
+                       catalog("Interior upgrades", upgrades.UPGRADES)),
+                Option("Outside the house", f"Paint, garden, fence, pool, garage... ({n_out}/{len(upgrades.EXTERIOR)} owned)",
+                       catalog("Exterior upgrades", upgrades.EXTERIOR)),
+            ] + self.chat_option(spot))
+        if key == "pool":
+            return Popup("Backyard pool", [Option("Swim some laps", "+Fitness, +Mood" + (" · moonlight swim together"
+                                                                                       if gs.living_together else ""),
+                                                  self.do(upgrades.swim))])
+        if key == "swing":
+            return Popup("Porch swing", [Option("Sit on the swing", "+Mood, +Energy" + (" · with your partner"
+                                                                                       if gs.living_together else ""),
+                                                self.do(upgrades.porch_swing))])
         if key == "plate":
             if baseball.game_on(gs) and not gs.played_today:
                 return Popup("Home plate", [Option(f"Play tonight vs the {baseball.opponent(gs)}", "4 at-bats · SPACE to swing",
@@ -1207,6 +1253,12 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
 
         drawables = []  # (sort_y, fn)
         view = pygame.Rect(ox - 200, oy - 200, W + 400, H + 400)
+        owned = upgrades.exterior_owned(gs)
+        if self.room == "town" and owned and view.colliderect(scenery.EXT_REGION):
+            ground, house = scenery.home_exterior(owned)
+            ex, ey = scenery.EXT_REGION.x - ox, scenery.EXT_REGION.y - oy
+            s.blit(ground, (ex, ey))
+            drawables.append((620.5, lambda: s.blit(house, (ex, ey))))
 
         def person(look, x, y, frame=-1, scale=SCALE, **kw):
             if view.collidepoint(x, y):
@@ -1321,7 +1373,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
             col = STAT_COLORS[stat] if val > 25 else BAD
             if val > 1:
                 scenery.grad(s, (x, 34, max(12, int(94 * val / 100)), 12), shade(col, 1.15), shade(col, 0.85), 6)
-        info = F(16).render(f"${gs.money}  ·  Condoms {gs.condoms}  ·  Charm {gs.charm}", True, GOOD)
+        love = f"  ·  Love {int(gs.rel_health)}" if gs.relationship else ""
+        info = F(16).render(f"${gs.money}  ·  Condoms {gs.condoms}  ·  Charm {gs.charm}{love}", True, GOOD)
         s.blit(info, info.get_rect(topright=(W - 22, 16)))
         hint = "P phone · B family · 1-9 choose · F11 fullscreen" if (gs.baby or gs.pets) else "P phone · 1-9 / E choose · F11 fullscreen"
         if gs.car:
@@ -1434,7 +1487,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
     def phone_tabs(self):
         tabs = [("swipe", "Spark"), ("matches", "Matches")]
         if relationships.current(self.gs):
-            tabs.append(("texts", "Texts"))
+            tabs.append(("texts", "Love"))
         tabs.append(("stocks", "Stocks"))
         tabs.append(("bills", "Bills"))
         if len(tabs) >= 5:
@@ -1460,6 +1513,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
             for i, p in enumerate(reversed(gs.matches)):
                 btns[("text", i)] = Button((P.right - 104, P.y + 104 + i * 60, 84, 42), "Text", color=(160, 60, 105))
         elif self.phone_tab == "texts":
+            acts = ([("apologize", "Apologize"), ("talk", "Talk it through")] if gs.quarrel
+                    else [("date", f"Date night (${relationships.DATE_NIGHT_PRICE})"), ("gift", "Give a gift")])
+            for i, (k, label) in enumerate(acts):
+                btns[("love", k)] = Button((P.x + 20 + i * 162, P.y + 190, 156, 36), label, color=(120, 70, 150),
+                                           size=13)
             for i, (k, (label, _, _)) in enumerate(texting.MESSAGES.items()):
                 btns[("send", k)] = Button((P.x + 20 + (i % 2) * 162, P.bottom - 186 + (i // 2) * 52, 156, 44), label,
                                            color=(160, 60, 105), size=13)
@@ -1583,13 +1641,31 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
         s.blit(head, (P.x + 22, P.y + 96))
         awake = "online" if gs.slot <= 2 else "asleep (replies in the morning)"
         s.blit(F(12, False).render(awake, True, GOOD if gs.slot <= 2 else soft), (P.x + 22, P.y + 116))
+        h = gs.rel_health
+        bar = pygame.Rect(P.x + 22, P.y + 140, 200, 10)
+        scenery.alpha_rect(s, (0, 0, 0, 40), bar, 5)
+        col = (90, 200, 120) if h >= 60 else (240, 190, 60) if h >= 30 else BAD
+        if h > 1:
+            scenery.grad(s, (bar.x, bar.y, bar.w * h / 100, bar.h), col, shade(col, 0.8), 5)
+        s.blit(F(12).render(f"{relationships.health_label(h)} {int(h)}", True, dark), (bar.right + 10, bar.y - 3))
+        if gs.quarrel:
+            note = f"You're fighting about {relationships.QUARREL_SHORT[gs.quarrel]}. Make up!"
+        elif gs.wish and gs.wish_day == gs.day:
+            note = f"Wants: {relationships.WISHES[gs.wish][0].lower()} · {relationships.WISHES[gs.wish][1]}"
+        else:
+            note = "No requests today. Keep the spark alive."
+        for i, ln in enumerate(wrap(note, F(12, False), 316)[:2]):
+            s.blit(F(12, False).render(ln, True, BAD if gs.quarrel else soft), (P.x + 22, P.y + 156 + i * 15))
+        for k, b in btns.items():
+            if isinstance(k, tuple) and k[0] == "love":
+                b.draw(s, mouse)
         y = P.bottom - 200
         f = F(14, False)
         for sender, text in reversed(gs.texts[-12:]):
             lines = wrap(text, f, 210)
             h = 18 * len(lines) + 12
             y -= h + 6
-            if y < P.y + 136:
+            if y < P.y + 234:
                 break
             if sender == "info":
                 t = F(12, False).render(text, True, soft)
@@ -1603,7 +1679,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
                 s.blit(f.render(ln, True, (255, 255, 255) if sender == "you" else dark), (x + 10, y + 6 + i * 18))
         if not gs.texts:
             m = F(14, False).render("Say something sweet...", True, soft)
-            s.blit(m, m.get_rect(center=(P.centerx, P.centery - 40)))
+            s.blit(m, m.get_rect(center=(P.centerx, P.centery + 20)))
         left = texting.TEXTS_PER_DAY - gs.texts_today
         s.blit(F(12, False).render(f"{left} texts left today", True, soft), (P.x + 22, P.bottom - 210))
         for k, b in btns.items():
@@ -1715,6 +1791,20 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
                 err = fn(self.gs, k[1], k[2])
                 if err:
                     self.show_toast(err)
+            elif isinstance(k, tuple) and k[0] == "love":
+                gs = self.gs
+                who = relationships.current(gs)
+                if k[1] == "date":
+                    err = relationships.date_night(gs)
+                elif k[1] == "gift":
+                    have = [g for g, n in gs.gifts.items() if n > 0]
+                    err = (relationships.give_gift(gs, who, have[0]) if have
+                           else "You don't have a gift. Petal Pushers or Rock Solid have some.")
+                else:
+                    err = relationships.make_up(gs, k[1])
+                if err:
+                    self.show_toast(err)
+                self.after_action()
             elif isinstance(k, tuple) and k[0] == "send":
                 err = texting.send(self.gs, k[1])
                 if err:
@@ -2003,8 +2093,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
             self.update_batting()
         elif self.scene == "watch":
             self.update_watch()
-        elif self.scene in ("kitchen", "range", "flight", "combat", "dogfight", "fbwatch", "kick", "ride", "fishing",
-                            "carrier", "submarine", "naval"):
+        elif hasattr(self, f"update_{self.scene}"):
             getattr(self, f"update_{self.scene}")()
         self.screen.fill(BG)
         getattr(self, f"draw_{self.scene}")(mouse)

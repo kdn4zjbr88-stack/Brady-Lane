@@ -32,6 +32,11 @@ class LifeMixin:
         spots.append(H("pier", pygame.Rect(PIER.x - 20, PIER.bottom - 120, PIER.w + 40, 120), "End of the pier"))
         spots.append(H("bait", pygame.Rect(BAIT_SHACK.x - 20, BAIT_SHACK.bottom, BAIT_SHACK.w + 40, 70),
                        "Bait & Tackle"))
+        from . import upgrades
+        if "pool" in self.gs.upgrades:
+            spots.append(H("pool", pygame.Rect(upgrades.POOL).inflate(60, 60), "Backyard pool"))
+        if "patio" in self.gs.upgrades:
+            spots.append(H("swing", pygame.Rect(upgrades.SWING).inflate(70, 70), "Porch swing"))
         return spots
 
     # ================================================================ paged pop-ups
@@ -470,5 +475,8 @@ class LifeMixin:
         if view.collidepoint(x, y):
             drawables.append((y + 30, lambda: scenery.bus_top(s, (x - ox, y - oy), ang)))
         if self.gs.car:
-            hx, hy = 620, 660                                   # parked in your driveway
-            drawables.append((hy + 20, lambda: scenery.car_top(s, self.gs.car, (hx - ox, hy - oy), 0)))
+            if "garage" in self.gs.upgrades:                    # in front of your garage
+                hx, hy, ang = 631, 676, -90
+            else:                                               # parked in your driveway
+                hx, hy, ang = 620, 660, 0
+            drawables.append((hy + 20, lambda: scenery.car_top(s, self.gs.car, (hx - ox, hy - oy), ang)))

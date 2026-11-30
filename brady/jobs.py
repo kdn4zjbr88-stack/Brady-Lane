@@ -63,6 +63,79 @@ JOBS = {
 }
 RAISE_EVERY = 6
 RAISE = 10
+# pensions: stick with one employer long enough and you earn a pension for life
+PENSION_VEST = 30          # shifts at one employer before your pension is vested
+PENSION_PER_SHIFT = 1.5    # $/week of pension for every shift worked there (once vested)
+PENSION_MAX_SHIFTS = 160
+MILITARY_PENSION = 1.5     # military service pensions are more generous
+PENSION_DAY = 1            # paid every Monday (day 1, 8, 15...)
+
+
+def employer(key: str) -> str:
+    """Pensions follow the employer, not the exact job: a promotion keeps your years of service."""
+    from .military import ARMY_JOBS, NAVY_JOBS
+    if key in ARMY_JOBS:
+        return "army"
+    if key in NAVY_JOBS:
+        return "navy"
+    return JOBS[key].place
+
+
+def employer_name(emp: str) -> str:
+    from .world import ROOMS
+    return {"army": "the Army", "navy": "the Navy"}.get(emp, ROOMS[emp].name if emp in ROOMS else emp)
+
+
+def pension_for(gs, emp: str) -> int:
+    """Weekly pension earned at an employer (0 until vested)."""
+    n = gs.tenure.get(emp, 0)
+    if n < PENSION_VEST or emp in gs.pension_forfeit:
+        return 0
+    rate = PENSION_PER_SHIFT * (MILITARY_PENSION if emp in ("army", "navy") else 1)
+    return int(min(n, PENSION_MAX_SHIFTS) * rate)
+
+
+def pension_income(gs) -> int:
+    """Pensions are paid once you've left (or retired from) an employer."""
+    cur = employer(gs.job) if gs.job else None
+    return sum(pension_for(gs, emp) for emp in gs.tenure if emp != cur)
+
+
+def pension_status(gs) -> str:
+    if not gs.job:
+        return ""
+    emp = employer(gs.job)
+    n = gs.tenure.get(emp, 0)
+    if emp in gs.pension_forfeit:
+        return "pension forfeited"
+    if n < PENSION_VEST:
+        return f"pension {n}/{PENSION_VEST} shifts to vest"
+    return f"pension vested: ${pension_for(gs, emp)}/wk"
+
+
+def pension_day(gs) -> None:
+    if (gs.day - PENSION_DAY) % 7:
+        return
+    pay = pension_income(gs)
+    if pay:
+        gs.money += pay
+        gs.pension_paid += pay
+        gs.say(f"Pension check! ${pay} from your years of service. Loyalty pays.")
+
+
+def retire(gs) -> str | None:
+    """Leave a vested job and start drawing the pension."""
+    if not gs.job:
+        return "You're not working anywhere."
+    emp = employer(gs.job)
+    weekly = pension_for(gs, emp)
+    if not weekly:
+        return f"You aren't vested yet: work {PENSION_VEST} shifts there first."
+    title = JOBS[gs.job].title.lower()
+    gs.job, gs.shifts = None, 0
+    gs.adjust(mood=20)
+    gs.say(f"You retire as {title} with a ${weekly}/week pension from {employer_name(emp)}. Cake in the break room!")
+    return None
 
 
 def pay_for(gs) -> int:
@@ -162,6 +235,10 @@ def work(gs, performance: float | None = None) -> str | None:
     gs.money += pay
     gs.adjust(**job.effects)
     gs.shifts += 1
+    emp = employer(job.key)
+    gs.tenure[emp] = gs.tenure.get(emp, 0) + 1
+    if gs.tenure[emp] == PENSION_VEST and emp not in gs.pension_forfeit:
+        extra += f" Your pension at {employer_name(emp)} is now VESTED (${pension_for(gs, emp)}/week once you leave)!"
     from .military import MILITARY_JOBS
     if job.key in MILITARY_JOBS:
         from .military import add_service

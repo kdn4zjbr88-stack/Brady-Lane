@@ -935,3 +935,100 @@ def test_navy_deployment_and_promotion():
     assert "Sea Service Ribbon" in gs.medals
     military.add_service(gs, 20)
     assert military.rank_index(gs) >= 2
+
+
+# ---- pensions, relationship health, exterior upgrades, mission variety ---------------------
+def test_pension_vests_and_pays_after_you_leave():
+    from brady import jobs
+    gs = GameState(rng=random.Random(8))
+    gs.job = "office"
+    for _ in range(jobs.PENSION_VEST - 1):
+        gs.energy, gs.slot = 100, 0
+        jobs.work(gs)
+    assert jobs.pension_for(gs, "office") == 0
+    assert jobs.retire(gs)                                  # not vested yet
+    gs.energy, gs.slot = 100, 0
+    jobs.work(gs)
+    weekly = jobs.pension_for(gs, "office")
+    assert weekly > 0 and jobs.pension_income(gs) == 0      # still working there
+    jobs.apply(gs, "cook")
+    assert jobs.pension_income(gs) == weekly
+    money = gs.money
+    gs.day = 8                                              # Monday: pension day
+    jobs.pension_day(gs)
+    assert gs.money == money + weekly and gs.pension_paid == weekly
+
+
+def test_promotion_keeps_pension_tenure_and_awol_forfeits_it():
+    from brady import jobs, military
+    gs = GameState(rng=random.Random(9))
+    jobs.apply(gs, "soldier")
+    gs.tenure["army"] = 40
+    assert jobs.employer("pilot") == "army" and jobs.pension_for(gs, "army") > 0
+    gs.shifts, gs.deploy_orders_day, gs.day = 3, 1, 3
+    military.new_day(gs)                                    # never reported: AWOL
+    assert gs.job is None and jobs.pension_for(gs, "army") == 0
+
+
+def _couple(seed=10, live=True):
+    from brady import relationships as R
+    gs = GameState(rng=random.Random(seed))
+    p = partner()
+    R._set_partner(gs, p)
+    if live:
+        R.move_in(gs, p)
+    return gs, p
+
+
+def test_relationship_health_wishes_and_date_night():
+    from brady import relationships as R
+    gs, p = _couple()
+    assert 60 <= gs.rel_health <= 100
+    gs.rel_health = 50
+    gs.wish, gs.wish_day = "date", gs.day
+    assert R.date_night(gs)                                 # it's morning
+    gs.slot, gs.money = 2, 100
+    assert R.date_night(gs) is None
+    assert gs.rel_health >= 70 and gs.wish == ""
+    assert R.date_night(gs)                                 # once a day
+
+
+def test_neglect_quarrels_and_breakup():
+    from brady import relationships as R
+    gs, p = _couple(11)
+    gs.rel_health = 30
+    R._start_quarrel(gs, p)
+    assert gs.quarrel
+    assert R.make_up(gs, "apologize") is None and not gs.quarrel
+    gs.relationship = "married"
+    gs.money = 1000
+    gs.rel_health = 3
+    gs.last_quality = gs.day - 5
+    gs.day += 1
+    R.new_day(gs)
+    assert not gs.relationship and gs.money < 1000          # divorce
+
+
+def test_exterior_upgrades():
+    from brady import bills, upgrades
+    gs = GameState(rng=random.Random(12))
+    gs.money = 10000
+    util = next(b for b in gs.bills if b.key == "utilities")
+    before, charm = util.amount(gs), gs.charm
+    for k in ("paint", "fence", "solar", "pool"):
+        assert upgrades.buy(gs, k) is None
+    assert util.amount(gs) < before                         # solar halves it, exterior adds nothing
+    assert gs.charm >= charm + 4
+    assert upgrades.exterior_solids(gs)
+    gs.energy = 80
+    assert upgrades.swim(gs) is None and gs.fitness >= 1
+
+
+def test_each_mission_in_a_deployment_is_different():
+    from brady import military
+    gs = GameState(rng=random.Random(13))
+    for job, plan in military.MISSION_PLAN.items():
+        gs.job = job
+        kinds = [military.mission_kind(gs, i) for i in range(military.MISSIONS_PER_DEPLOYMENT)]
+        assert len(set(kinds)) == 3 and kinds == plan
+        assert all(military.mission_name(gs, i) for i in range(3))

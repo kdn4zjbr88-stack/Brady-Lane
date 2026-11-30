@@ -139,6 +139,7 @@ def test_hardware_upgrade_appears_at_home():
     gs.money = 1000
     app.warp("hardware")
     stand_on(app, "hardware")
+    app.choose(0)                                        # inside the house
     labels = [o.label for o in app.active_popup().options]
     app.choose(labels.index("Hot tub"))
     assert "hottub" in gs.upgrades
@@ -665,4 +666,48 @@ def test_navy_station_and_missions_render():
     app.frame([])
     app.deploy_continue()
     assert app.scene == "submarine"
+    app.frame([])
+
+
+def test_every_mission_activity_runs():
+    from brady import military
+    app = new_app()
+    kinds = {k for plan in military.MISSION_PLAN.values() for k in plan}
+    for kind in sorted(kinds):
+        app.gs.energy = app.gs.health = 100
+        app.scene = "world"
+        app.start_mission(kind, practice=True)
+        assert app.scene == kind
+        for _ in range(20):
+            app.frame([])
+        app.m["t0"] -= 120000
+        app.frame([])
+        assert app.scene == "world", kind
+
+
+def test_exterior_and_partner_menus():
+    from brady import relationships, upgrades
+    from brady.model import Partner
+    app = new_app()
+    gs = app.gs
+    gs.money = 10000
+    app.warp("hardware")
+    stand_on(app, "hardware")
+    app.choose(1)                                        # outside the house
+    app.choose(list(upgrades.EXTERIOR).index("pool"))
+    assert "pool" in gs.upgrades
+    app.warp("town", (330, 300))
+    stand_on(app, "pool")
+    app.choose(0)
+    app.frame([])
+    p = Partner("Sam", 30, "vagina", "Sweet", "bio", 0.9, 0.0)
+    relationships._set_partner(gs, p)
+    relationships.move_in(gs, p)
+    app.warp("home")
+    stand_on(app, "partner")
+    labels = [o.label for o in app.active_popup().options]
+    assert "Talk about your day" in labels
+    app.choose(labels.index("Talk about your day"))
+    assert gs.talk_day == gs.day
+    app.phone_open, app.phone_tab = True, "texts"
     app.frame([])

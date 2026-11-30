@@ -5,25 +5,37 @@ MISSIONS_PER_DEPLOYMENT = 3
 DEPLOYMENT_PAY = 300
 ENEMY = "Pubeville Raiders"
 
-SOLDIER_MISSIONS = ["Hold the bridge at Shaft Falls", "Clear the Pubeville outpost", "Rescue the hostages at Nippleton",
-                    "Defend the Genitopia border", "Capture the Raiders' flag"]
-PILOT_MISSIONS = ["Air superiority over Labia Lakes", "Intercept the Raider bombers", "Escort the supply convoy",
-                  "Dogfight over Scrotum City", "Shoot down the Raider ace"]
-NAVY_PILOT_MISSIONS = ["Launch from the USS Big Johnson", "Defend the carrier group", "Strike the Raider fleet",
-                       "Sink the Raider gunboats from the air", "Sweep the skies over Genitopia Bay"]
-SUB_MISSIONS = ["Silent patrol under the Pubeville Strait", "Torpedo the Raider supply ships",
-                "Hunt the Raider sub 'Black Snake'", "Break the blockade of Genitopia Bay", "Sink the Raider flagship"]
-SHIP_MISSIONS = ["Escort the merchant convoy", "Duel the Raider gunboats", "Shell the Raider island fortress",
-                 "Hold the line at Nipple Point", "Battle for Genitopia Bay"]
-
 ARMY_JOBS = ("soldier", "pilot")
 NAVY_JOBS = ("sailor", "navy_pilot", "sub_captain", "ship_captain")
 MILITARY_JOBS = ARMY_JOBS + NAVY_JOBS
 DEPLOY_PAY = {"soldier": 300, "pilot": 300, "sailor": 300, "navy_pilot": 450, "sub_captain": 450,
               "ship_captain": 450}
-# which combat mini-game each job plays when deployed
-MISSION_KIND = {"soldier": "combat", "pilot": "dogfight", "navy_pilot": "carrier", "sub_captain": "submarine",
-                "ship_captain": "naval", "sailor": "naval"}
+# each deployment is 3 missions, and each mission is a different activity
+MISSION_PLAN = {
+    "soldier": ["combat", "convoy", "rescue"],
+    "pilot": ["dogfight", "bombing", "intercept"],
+    "navy_pilot": ["carrier", "seastrike", "landing"],
+    "sub_captain": ["submarine", "stealth", "subhunt"],
+    "ship_captain": ["naval", "antiair", "shore"],
+    "sailor": ["antiair", "naval", "shore"],
+}
+MISSION_NAMES = {
+    "combat": ["Hold the bridge at Shaft Falls", "Defend the Genitopia border", "Clear the Pubeville outpost"],
+    "convoy": ["Escort the supply convoy", "Guard the fuel trucks to Nippleton", "Protect the medical convoy"],
+    "rescue": ["Rescue the hostages at Nippleton", "Free the captured villagers", "Extract the downed pilots"],
+    "dogfight": ["Air superiority over Labia Lakes", "Dogfight over Scrotum City", "Shoot down the Raider ace"],
+    "bombing": ["Bomb the Raider tank column", "Destroy the Pubeville fuel depot", "Knock out the Raider radar sites"],
+    "intercept": ["Intercept the Raider bombers", "Stop the night raid on Genitopia", "Turn back the bomber wave"],
+    "carrier": ["Sweep the skies over Genitopia Bay", "Defend the carrier group", "Fly cover for the fleet"],
+    "seastrike": ["Strike the Raider fleet", "Sink the Raider gunboats from the air", "Hit the Raider supply ships"],
+    "landing": ["Land on the USS Big Johnson in a storm", "Night trap on a pitching deck", "Low-fuel recovery"],
+    "submarine": ["Torpedo the Raider supply ships", "Break the blockade of Genitopia Bay", "Sink the Raider flagship"],
+    "stealth": ["Silent run through the Pubeville minefield", "Slip past the sonar picket", "Sneak into Raider waters"],
+    "subhunt": ["Hunt the Raider sub 'Black Snake'", "Duel the Black Snake", "Finish off the Black Snake"],
+    "naval": ["Duel the Raider gunboats", "Hold the line at Nipple Point", "Battle for Genitopia Bay"],
+    "antiair": ["Shield the convoy from dive bombers", "Air defense at Nipple Point", "Fight off the air raid"],
+    "shore": ["Shell the Raider island fortress", "Bombard the Pubeville coast guns", "Knock out the cliff bunkers"],
+}
 
 MEDALS = {  # name: (ribbon colors, charm bonus)
     "Deployment Ribbon": ([(60, 110, 60), (230, 200, 70), (60, 110, 60)], 2),
@@ -50,14 +62,14 @@ def base_name(gs) -> str:
     return "Port Genitopia" if in_navy(gs) else "Fort Genitopia"
 
 
-def mission_kind(gs) -> str:
-    return MISSION_KIND.get(gs.job, "combat")
+def mission_kind(gs, i: int = 0) -> str:
+    plan = MISSION_PLAN.get(gs.job, MISSION_PLAN["soldier"])
+    return plan[i % len(plan)]
 
 
 def mission_name(gs, i: int) -> str:
-    names = {"pilot": PILOT_MISSIONS, "navy_pilot": NAVY_PILOT_MISSIONS, "sub_captain": SUB_MISSIONS,
-             "ship_captain": SHIP_MISSIONS, "sailor": SHIP_MISSIONS}.get(gs.job, SOLDIER_MISSIONS)
-    return names[(gs.deployments * MISSIONS_PER_DEPLOYMENT + i) % len(names)]
+    names = MISSION_NAMES[mission_kind(gs, i)]
+    return names[gs.deployments % len(names)]
 
 
 def uniform_for(gs) -> str:
@@ -72,7 +84,10 @@ def new_day(gs) -> None:
         return
     if gs.deploy_orders_day:
         if gs.day - gs.deploy_orders_day >= 2:              # ignored orders for a whole day
-            gs.say("You never reported for deployment. You're dishonorably discharged for going AWOL.")
+            gs.say("You never reported for deployment. You're dishonorably discharged for going AWOL. "
+                   "Your military pension is forfeited.")
+            from .jobs import employer
+            gs.pension_forfeit.append(employer(gs.job))
             gs.adjust(mood=-25)
             gs.fame = max(0, gs.fame - 5)
             gs.job, gs.shifts, gs.deploy_orders_day, gs.discharged = None, 0, 0, True

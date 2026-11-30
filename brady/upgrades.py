@@ -23,8 +23,59 @@ UPGRADES = {
 }
 
 
+# outside the house: bought at Screw & Nail too, painted onto your home in town
+EXTERIOR = {
+    "paint": Upgrade("paint", "Fresh paint & shutters", 250, "Pastel siding, navy shutters · +2 charm"),
+    "garden": Upgrade("garden", "Garden & hedges", 180, "Hedges, shrubs, flowers · +mood every morning"),
+    "fence": Upgrade("fence", "White picket fence", 220, "The American dream · +2 charm"),
+    "patio": Upgrade("patio", "Patio & porch swing", 300, "Backyard swing · +relationship with your partner"),
+    "solar": Upgrade("solar", "Solar panels", 900, "Utilities bill cut in half"),
+    "garage": Upgrade("garage", "Garage", 1200, "Park inside · car insurance 25% cheaper"),
+    "pool": Upgrade("pool", "Backyard pool", 1500, "Swim laps: +fitness, +mood"),
+}
+HOME_RECT = (200, 300, 360, 320)
+POOL = (230, 110, 210, 120)
+SWING = (480, 170, 70, 50)
+GARAGE = (572, 470, 118, 150)
+FENCE = [(186, 696, 130, 10), (444, 696, 130, 10), (186, 626, 10, 76), (564, 626, 10, 76)]
+
+
+def get(key: str) -> Upgrade:
+    return UPGRADES.get(key) or EXTERIOR[key]
+
+
+def interior_count(gs) -> int:
+    return sum(1 for k in gs.upgrades if k in UPGRADES)
+
+
+def exterior_owned(gs) -> tuple:
+    return tuple(k for k in EXTERIOR if k in gs.upgrades)
+
+
+def curb_appeal(gs) -> int:
+    return 2 * ("paint" in gs.upgrades) + 2 * ("fence" in gs.upgrades)
+
+
+def exterior_solids(gs) -> list:
+    out = []
+    if "pool" in gs.upgrades:
+        out.append(POOL)
+    if "garage" in gs.upgrades:
+        out.append(GARAGE)
+    if "fence" in gs.upgrades:
+        out += FENCE
+    return out
+
+
+def exterior_day(gs) -> None:
+    if "garden" in gs.upgrades:
+        gs.adjust(mood=3)
+        if gs.rng.random() < 0.15:
+            gs.say("Granny Muffin stops to admire your garden. \"Those hedges! Who's your topiary guy?\"")
+
+
 def buy(gs, key: str) -> str | None:
-    u = UPGRADES[key]
+    u = get(key)
     if key in gs.upgrades:
         return "You already own that."
     if gs.money < u.price:
@@ -32,7 +83,10 @@ def buy(gs, key: str) -> str | None:
     gs.money -= u.price
     gs.upgrades.append(key)
     gs.adjust(mood=12)
-    gs.say(f"Mandy delivers your {u.name.lower()}! Home sweet home. (Utilities go up a little.)")
+    if key in EXTERIOR:
+        gs.say(f"Mandy's crew installs your {u.name.lower()}. The neighbors are SO jealous.")
+    else:
+        gs.say(f"Mandy delivers your {u.name.lower()}! Home sweet home. (Utilities go up a little.)")
     return None
 
 
@@ -87,5 +141,42 @@ def hot_tub(gs) -> str | None:
         return "The power is off. Pay your utilities bill."
     gs.adjust(mood=20, energy=10, hygiene=5)
     gs.say("You sink into the hot tub. Every muscle melts.")
+    gs.advance()
+    return None
+
+
+def swim(gs) -> str | None:
+    if "pool" not in gs.upgrades:
+        return "You don't have a pool."
+    if gs.energy < 12:
+        return "Too tired to swim."
+    gs.adjust(energy=-12, mood=15, hygiene=5, hydration=-5)
+    gs.fitness = min(20, gs.fitness + 1)
+    gs.exercise(4, 4)
+    from .relationships import bump, current, quality_time
+    who = current(gs) if gs.living_together else None
+    extra = ""
+    if who and gs.slot >= 2:
+        bump(gs, 6)
+        quality_time(gs)
+        extra = f" {who.name} jumps in too. Moonlight swim!"
+    gs.say("You swim laps in your own backyard pool. Living the dream." + extra)
+    gs.advance()
+    return None
+
+
+def porch_swing(gs) -> str | None:
+    if "patio" not in gs.upgrades:
+        return "You don't have a porch swing."
+    from .relationships import bump, current, fulfill, quality_time
+    who = current(gs) if gs.living_together else None
+    gs.adjust(mood=8, energy=6)
+    if who:
+        bump(gs, 8)
+        quality_time(gs)
+        fulfill(gs, "talk")
+        gs.say(f"You and {who.name} rock on the porch swing and watch the sky change color. Perfect.")
+    else:
+        gs.say("You rock on the porch swing with a cold drink. Peaceful.")
     gs.advance()
     return None

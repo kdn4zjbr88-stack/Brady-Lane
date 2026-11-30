@@ -25,9 +25,14 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `model.py` GameState: stats (health, hydration, hygiene, energy, fullness, mood), time (4 slots/day), death causes,
   pregnancy/baby, relationships, military ranks, stocks, body fat/muscle, etc. `advance()` drives everything.
 - `actions.py` most player actions (eat, shower, sleep, hook_up, threesome, clinic, abortion, piercings, drinks...).
-- `jobs.py` jobs (incl. mini-game jobs: cook→kitchen, soldier→range, pilot→flight), pay, raises, degrees.
-- `military.py` deployments, missions, medals, KIA/wounded, ranks & promotions, insignia.
-- `relationships.py` going steady (residents or Spark/club partners), gifts, move-in, proposals, weddings, cheating.
+- `jobs.py` jobs (incl. mini-game jobs: cook→kitchen, soldier→range, pilot→flight), pay, raises, degrees,
+  pensions (tenure per employer; army/navy count as one employer; vest at 30 shifts; paid Mondays after you
+  leave/retire; AWOL forfeits).
+- `military.py` deployments, missions (MISSION_PLAN: each of a deployment's 3 missions is a different activity),
+  medals, KIA/wounded, ranks & promotions, insignia.
+- `relationships.py` going steady (residents or Spark/club partners), gifts, move-in, proposals, weddings, cheating,
+  relationship health (gs.rel_health): daily wishes, quarrels/make-up, date nights, talk/chores/cook together,
+  anniversaries, neglect, breakup/divorce at 0. Phone "Love" tab (key "texts") + home partner menu.
 - `npcs.py` residents, daily/topical dialogue, gossip, romance (flirt/date/invite), decliners (Granny, Dr. Ova, Boss,
   Reverend, Professor). `texting.py` partner texts. `university.py` majors/quizzes/degrees.
 - `cycle.py` menstrual cycle · `bills.py` weekly bills · `pets.py` · `shops.py` (boutique accessories, gym)
@@ -42,7 +47,10 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `ui.py` App (scenes, HUD, hotspot pop-ups via `options_for`, phone apps: Spark/Matches/Texts/Stocks/Bills/Cycle).
   Mixins: `ui_games.py` (watch baseball, casino), `ui_work.py` (kitchen/range/flight), `ui_war.py`
   (deploy/combat/dogfight + navy carrier/submarine/naval battles & Port Genitopia pop-ups), `ui_football.py`
-  (watch/kick), `ui_life.py` (bus stops, C = drive menu, ride cutscene, grocery/dealer/kitchen pop-ups, fishing).
+  (watch/kick), `ui_life.py` (bus stops, C = drive menu, ride cutscene, grocery/dealer/kitchen pop-ups, fishing),
+  `ui_missions.py` (convoy, rescue, bombing/seastrike, landing, stealth, subhunt, antiair, shore missions).
+- `upgrades.py` interior + EXTERIOR upgrades (paint, garden, fence, patio swing, solar, garage, pool) drawn by
+  `scenery.home_exterior`; `scenery.jet_side/jet_top/bomber_side` realistic jets.
 - `tools/make_single_html.py` web build · `tools/serve_web.py` local server with /cdn relay.
 
 ## Owner's requests so far (in order, all implemented)
@@ -65,6 +73,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 11. Military promotions, stockbroker job + stock market, daytime hookups, 100-day game.
 12. City bus, expensive cars with payments/insurance, fishing (keep & cook the catch), grocery store, Navy
     (sailor; officers with any degree: navy pilot / submarine captain / warship captain, each with its own deployment).
+13. More realistic jets, every mission a different activity, job pensions, house exterior upgrades, bigger partner
+    role with relationship health.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

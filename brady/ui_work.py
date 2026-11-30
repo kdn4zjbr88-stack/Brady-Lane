@@ -399,15 +399,9 @@ class WorkMixin:
                 pygame.draw.line(s, (80, 80, 80), (x, y + 26), (x, y + 60), 2)
         px, py = 220, self.plane_y + shake
         tilt = max(-0.4, min(0.4, self.plane_v / 12))
-        jet = pygame.Surface((180, 90), pygame.SRCALPHA)
-        pygame.draw.polygon(jet, (150, 160, 172), [(10, 45), (40, 32), (150, 36), (176, 45), (150, 54), (40, 58)])
-        pygame.draw.polygon(jet, (125, 135, 148), [(70, 45), (110, 8), (126, 8), (110, 45)])
-        pygame.draw.polygon(jet, (125, 135, 148), [(70, 45), (110, 82), (126, 82), (110, 45)])
-        pygame.draw.polygon(jet, (125, 135, 148), [(14, 44), (24, 16), (36, 16), (36, 44)])
-        pygame.draw.ellipse(jet, (60, 120, 180), (118, 36, 34, 14))
-        pygame.draw.ellipse(jet, (255, 170, 60), (0, 39, 16, 12))
-        rot = pygame.transform.rotate(jet, -math.degrees(tilt) * 1.2)
-        s.blit(rot, rot.get_rect(center=(px, py)))
+        from .military import in_navy
+        scenery.jet_side(s, (px, py), 0.7, "navy" if in_navy(self.gs) else "airforce", 1,
+                         -math.degrees(tilt) * 1.2, self.ticks)
         self._timer_bar(FLIGHT_SECONDS, "Pilot shift: flight mission" if not self.shift_practice else "Flight practice")
         box = pygame.Rect(16, 16, 300, 70)
         U.panel(s, box, 200, 12)

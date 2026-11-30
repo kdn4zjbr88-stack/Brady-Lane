@@ -258,6 +258,19 @@ class GameState:
     has_rod: bool = False
     bait: int = 0
     fish_caught: int = 0
+    # pensions: shifts worked at each employer over the whole game
+    tenure: dict = field(default_factory=dict)
+    pension_forfeit: list = field(default_factory=list)
+    pension_paid: int = 0
+    # relationship health with your partner (0-100), their wishes and quarrels
+    rel_health: float = 0
+    wish: str = ""
+    wish_day: int = 0
+    quarrel: str = ""
+    last_quality: int = 0
+    date_night_day: int = 0
+    talk_day: int = 0
+    chores_day: int = 0
 
     log: list[str] = field(default_factory=list)
     total_hookups: int = 0
@@ -339,6 +352,8 @@ class GameState:
         if self.car:
             from .transport import CARS
             c += CARS[self.car].charm
+        from .upgrades import curb_appeal
+        c += curb_appeal(self)
         if self.wearing:
             from .shops import ACCESSORIES
             c += ACCESSORIES[self.wearing][1]
@@ -389,6 +404,12 @@ class GameState:
             out.append("Power & water off")
         if self.phone_off:
             out.append("Phone cut off")
+        from .relationships import current as _partner, WISHES
+        _p = _partner(self)
+        if _p and self.quarrel:
+            out.append(f"Fight with {_p.name}: make up (phone)")
+        elif _p and self.wish and self.wish_day == self.day:
+            out.append(f"{_p.name} wants: {WISHES[self.wish][0].lower()}")
         from .transport import insurance_lapsed
         if self.car and insurance_lapsed(self):
             out.append("Car insurance lapsed: can't drive")
@@ -522,6 +543,10 @@ class GameState:
         rel_new_day(self)
         from .food import new_day as food_new_day
         food_new_day(self)
+        from .jobs import pension_day
+        pension_day(self)
+        from .upgrades import exterior_day
+        exterior_day(self)
         self._pregnancy_day()
         self._check_end()
         if not self.game_over and self.day > GAME_LENGTH_DAYS:
@@ -612,7 +637,8 @@ class GameState:
                    + self.protected_hookups * 15 - self.infections_caught * 40
                    + len(self.medals) * 40 + self.fg_made * 10 - (150 if self.dead else 0)
                    + self.portfolio_value() / 10 + sum(self.ranks.values()) * 25 + self.fish_caught * 5
-                   + (60 if self.car else 0))
+                   + (60 if self.car else 0) + (self.rel_health if self.relationship else 0)
+                   + self.pension_paid / 5)
 
     def portfolio_value(self) -> float:
         return sum(self.prices.get(sym, 0) * n for sym, n in self.portfolio.items())

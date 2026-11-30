@@ -166,6 +166,10 @@ def _dinner_bonus(gs) -> str:
     who = current(gs) if gs.living_together else None
     if who:
         gs.adjust(mood=8)
+        from .relationships import bump, fulfill, quality_time
+        bump(gs, 4)
+        quality_time(gs)
+        fulfill(gs, "dinner")
         return f" You and {who.name} eat dinner together at home. Cozy."
     gs.adjust(mood=3)
     return " Dinner at home. Very grown up."

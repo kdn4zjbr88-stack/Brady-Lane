@@ -15,15 +15,30 @@ from .model import Character
 
 MISSION_SECONDS = 60
 RAIDER = Character("penis", "Raider", "Tan", "Brown", "raider")
-KILL_TARGET = {"combat": 14, "dogfight": 10, "carrier": 10, "submarine": 8, "naval": 12}
-OBJECTIVE = {"combat": "Raiders down", "dogfight": "Jets downed", "carrier": "Targets hit", "submarine": "Ships sunk",
-             "naval": "Boats sunk"}
+KILL_TARGET = {"combat": 14, "dogfight": 10, "carrier": 10, "submarine": 8, "naval": 12, "convoy": 14,
+               "rescue": 4, "bombing": 10, "seastrike": 10, "intercept": 12, "landing": 3, "stealth": 100,
+               "subhunt": 12, "antiair": 14, "shore": 7}
+OBJECTIVE = {"combat": "Raiders down", "dogfight": "Jets downed", "carrier": "Jets downed", "submarine": "Ships sunk",
+             "naval": "Boats sunk", "convoy": "Raiders stopped", "rescue": "Hostages rescued",
+             "bombing": "Targets destroyed", "seastrike": "Ships hit", "intercept": "Points (bomber = 2)",
+             "landing": "Traps", "stealth": "Distance %", "subhunt": "Hits on the Black Snake",
+             "antiair": "Planes downed", "shore": "Bunkers destroyed"}
 BRIEF = {
     "combat": "Take out at least 14 Raiders. Stay behind cover.",
     "dogfight": "Take down at least 10 enemy jets. Watch your six.",
     "carrier": "Catapult off the carrier and down 10 Raider jets over the bay.",
     "submarine": "Stay deep, dodge depth charges and torpedo 8 Raider ships and subs.",
     "naval": "Steer with A/D, aim the guns with the mouse and sink 12 Raider gunboats.",
+    "convoy": "Keep the supply truck alive: stop the Raiders before they reach it.",
+    "rescue": "Reach the 4 hostages, then lead them back to the helicopter.",
+    "bombing": "Fly low and drop bombs (SPACE) on 10 ground targets. Dodge the flak.",
+    "seastrike": "Bomb 10 Raider ships from the air (SPACE). Dodge the flak.",
+    "intercept": "Shoot down the bombers before they reach Genitopia. Bombers are worth 2.",
+    "landing": "Land on the pitching carrier deck 3 times. Follow the glide path.",
+    "stealth": "Sneak through the minefield. Go slow when the sonar pings, or they'll hear you.",
+    "subhunt": "Hunt down the Raider sub 'Black Snake'. Watch for its torpedo spreads.",
+    "antiair": "Dive bombers incoming! Aim the flak guns at the sky and protect your ship.",
+    "shore": "Shell the island fortress. Bunkers can only be hit while their doors are open.",
 }
 
 
@@ -47,7 +62,7 @@ class WarMixin:
         if dep["phase"] == "brief":
             gs.mission_name_cache = military.mission_name(gs, dep["i"])
             dep["medals_before"] = len(gs.medals)
-            self.start_mission(military.mission_kind(gs))
+            self.start_mission(military.mission_kind(gs, dep["i"]))
             return
         # debrief -> next
         if dep["outcome"] == "kia" or gs.game_over:
@@ -106,7 +121,7 @@ class WarMixin:
             name = military.mission_name(gs, dep["i"])
             lines = [f"Objective: {name}.",
                      f"Enemy: the {military.ENEMY}.",
-                     BRIEF[military.mission_kind(gs)],
+                     BRIEF[military.mission_kind(gs, dep["i"])],
                      "Do your duty. Freeze up out there and you may not come home.",
                      f"Health {int(gs.health)} · Energy {int(gs.energy)}" + ("  (rest before you go!)" if gs.health < 40 else "")]
             btn = "Begin mission"
@@ -160,15 +175,19 @@ class WarMixin:
             self.m["x"] = 220
         if kind == "submarine":
             self.m["x"], self.m["y"] = 260, 480
-        if kind == "naval":
+        if kind in ("naval", "antiair"):
             self.m["y"] = U.H - 90
+        init = getattr(self, f"init_{kind}", None)
+        if init:
+            init()
         self.scene = kind
 
     def _mission_over(self):
         m = self.m
         left = MISSION_SECONDS - (pygame.time.get_ticks() - m["t0"]) / 1000
-        if left <= 0 or m["hp"] <= 0:
+        if left <= 0 or m["hp"] <= 0 or m.get("done"):
             perf = min(1.0, m["kills"] / KILL_TARGET[m["kind"]]) * (0.6 + 0.4 * max(0, m["hp"]) / 100)
+            perf *= m.get("perf_mult", 1.0)
             self.mission_done(perf, m["hp"])
             return True
         return False
@@ -266,7 +285,7 @@ class WarMixin:
         if now - m["last_shot"] < 180:
             return
         m["last_shot"] = now
-        if m["kind"] == "combat":
+        if m["kind"] in ("combat", "convoy", "rescue"):
             tx, ty = target or pygame.mouse.get_pos()
             ang = math.atan2(ty - (m["y"] - 50), tx - m["x"])
             m["shots"].append([m["x"], m["y"] - 50, math.cos(ang) * 14, math.sin(ang) * 14])
@@ -326,12 +345,14 @@ class WarMixin:
         if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
             self.fire()
         if now >= m["next_enemy"] and len(m["enemies"]) < 5:
-            m["enemies"].append({"x": U.W + 60, "y": rng.randint(130, U.H - 120), "phase": rng.random() * 6,
-                                 "hp": 2, "next_shot": now + rng.randint(700, 1500)})
+            bomber = m["kind"] == "intercept" and rng.random() < 0.45
+            m["enemies"].append({"x": U.W + 60 + (100 if bomber else 0), "y": rng.randint(150, U.H - 200 if bomber else U.H - 120),
+                                 "phase": rng.random() * 6, "hp": 7 if bomber else 2, "bomber": bomber,
+                                 "next_shot": now + rng.randint(700, 1500)})
             m["next_enemy"] = now + rng.randint(1000, 1800)
         for e in m["enemies"]:
-            e["x"] -= 4
-            e["y"] += math.sin(now / 400 + e["phase"]) * 2
+            e["x"] -= 1.8 if e.get("bomber") else 4
+            e["y"] += math.sin(now / 400 + e["phase"]) * (0.4 if e.get("bomber") else 2)
             if now >= e["next_shot"] and e["x"] < U.W - 50:
                 m["enemy_shots"].append([e["x"] - 50, e["y"], -11, (m["y"] - e["y"]) / 60])
                 e["next_shot"] = now + rng.randint(1200, 2000)
@@ -340,14 +361,17 @@ class WarMixin:
             sh[1] += sh[3]
         for sh in list(m["shots"]):
             for e in list(m["enemies"]):
-                if abs(sh[0] - e["x"]) < 50 and abs(sh[1] - e["y"]) < 22:
+                big = e.get("bomber")
+                if abs(sh[0] - e["x"]) < (120 if big else 60) and abs(sh[1] - e["y"]) < (30 if big else 22):
                     e["hp"] -= 1
                     if sh in m["shots"]:
                         m["shots"].remove(sh)
                     if e["hp"] <= 0:
                         m["enemies"].remove(e)
-                        m["kills"] += 1
+                        m["kills"] += 2 if big else 1
                         m["puffs"].append((e["x"], e["y"], now))
+                        if big:
+                            m["puffs"].append((e["x"] + 40, e["y"] + 10, now + 120))
                     break
         for sh in list(m["enemy_shots"]):
             if abs(sh[0] - m["x"]) < 60 and abs(sh[1] - m["y"]) < 22:
@@ -360,22 +384,20 @@ class WarMixin:
                 m["hp"] -= 30
                 m["puffs"].append((e["x"], e["y"], now))
                 m["hurt_until"] = now + 400
-            elif e["x"] < -80:
+            elif e["x"] < -160:
                 m["enemies"].remove(e)
+                if e.get("bomber"):                 # it got through to town
+                    m["hp"] -= 15
+                    m["hurt_until"] = now + 400
+                    m["leaked"] = m.get("leaked", 0) + 1
         m["shots"] = [s for s in m["shots"] if s[0] < U.W + 40]
         m["enemy_shots"] = [s for s in m["enemy_shots"] if s[0] > -40]
 
-    def _jet(self, x, y, enemy=False):
-        s = self.screen
-        body = (150, 160, 172) if not enemy else (170, 60, 60)
-        wing = (125, 135, 148) if not enemy else (130, 40, 40)
-        d = -1 if enemy else 1
-        pts = lambda p: [(x + d * px, y + py) for px, py in p]  # noqa: E731
-        pygame.draw.polygon(s, wing, pts([(-20, 0), (20, -38), (36, -38), (20, 0)]))
-        pygame.draw.polygon(s, wing, pts([(-20, 0), (20, 38), (36, 38), (20, 0)]))
-        pygame.draw.polygon(s, body, pts([(-80, 0), (-50, -12), (60, -9), (86, 0), (60, 9), (-50, 12)]))
-        pygame.draw.polygon(s, wing, pts([(-76, -2), (-66, -28), (-54, -28), (-54, -2)]))
-        pygame.draw.ellipse(s, (60, 120, 180) if not enemy else (40, 40, 50), (x + d * 34 - 16, y - 7, 32, 14))
+    def _jet(self, x, y, enemy=False, pitch=0.0, bomber=False):
+        if bomber:
+            return scenery.bomber_side(self.screen, (x, y), 0.85, self.ticks)
+        livery = "enemy" if enemy else ("navy" if military.in_navy(self.gs) else "airforce")
+        scenery.jet_side(self.screen, (x, y), 0.66, livery, -1 if enemy else 1, pitch, self.ticks)
 
     def draw_dogfight(self, mouse, sea=False):
         U = _ui()
@@ -398,16 +420,20 @@ class WarMixin:
                 x = (i * 180 - m["dist"] * 0.9) % (U.W + 360) - 180
                 pygame.draw.ellipse(s, (120, 110, 90) if i % 2 else (100, 95, 80), (x, U.H - 70, 360, 150))
         for e in m["enemies"]:
-            self._jet(e["x"], e["y"], enemy=True)
+            self._jet(e["x"], e["y"], enemy=True, pitch=math.cos(self.ticks / 400 + e["phase"]) * 4,
+                      bomber=e.get("bomber", False))
         for sh in m["shots"]:
             pygame.draw.line(s, (255, 230, 120), (sh[0], sh[1]), (sh[0] - 16, sh[1]), 4)
         for sh in m["enemy_shots"]:
             pygame.draw.circle(s, (240, 80, 50), (sh[0], sh[1]), 5)
         self._puffs()
-        self._jet(m["x"], m["y"] + (math.sin(self.ticks / 20) * 5 if self.ticks < m["hurt_until"] else 0))
+        self._jet(m["x"], m["y"] + (math.sin(self.ticks / 20) * 5 if self.ticks < m["hurt_until"] else 0),
+                  pitch=max(-14, min(14, -m["vy"] * 2.2)))
         self._mission_hud("")
         U = _ui()
-        h = U.F(14, False).render("UP / DOWN (W / S) to fly · SPACE or click to fire · don't ram the red jets", True, U.TEXT)
+        tip = ("shoot the big bombers before they reach town" if m["kind"] == "intercept"
+               else "don't ram the red jets")
+        h = U.F(14, False).render(f"UP / DOWN (W / S) to fly · SPACE or click to fire · {tip}", True, U.TEXT)
         r = h.get_rect(center=(U.W // 2, U.H - 12))
         scenery.alpha_rect(s, (0, 0, 0, 150), r.inflate(20, 6), 8)
         s.blit(h, r)
@@ -418,6 +444,19 @@ class WarMixin:
     def key_dogfight(self, e):
         pass
 
+
+    # ================================================================ intercept (pilot): dogfight + bombers
+    def update_intercept(self):
+        self.update_dogfight()
+
+    def draw_intercept(self, mouse):
+        self.draw_dogfight(mouse)
+
+    def click_intercept(self, pos):
+        self.fire()
+
+    def key_intercept(self, e):
+        pass
 
     # ================================================================ navy: carrier strike (navy pilot)
     def update_carrier(self):

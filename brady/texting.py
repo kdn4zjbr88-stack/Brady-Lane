@@ -44,7 +44,7 @@ def send(gs, key: str) -> str | None:
     if key == "over":
         if gs.living_together:
             reply = "I live here, silly. see you at home <3"
-        elif gs.slot >= 1:
+        else:
             gs.date, gs.date_place = rel_partner(gs, who), "home"
             reply += " (they'll be waiting at your place tonight)"
     if gs.slot >= 3:                          # night: they're asleep

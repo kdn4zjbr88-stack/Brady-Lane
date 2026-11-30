@@ -158,14 +158,12 @@ def test_dating_filter():
     assert all(actions.new_profile(gs).anatomy == "penis" for _ in range(20))
 
 
-def test_text_match_only_sets_date_at_night():
+def test_text_match_works_any_time_of_day():
     gs = new_game()
     p = partner()
+    assert gs.slot == 0
     actions.text_match(gs, p)
-    assert gs.date is None
-    gs.slot = 2
-    actions.text_match(gs, p)
-    assert gs.date is p
+    assert gs.date is p and gs.date_place == "apartments"
 
 
 def test_starvation_ends_game():
@@ -769,3 +767,59 @@ def test_football_schedule_sim_kicks_and_roles():
     football.finish_game(gs, "college", home, away, played=True)
     assert gs.fg_made == 4 and not gs.bets and sum(gs.football_record["college"]) == 1
     assert football.tryout(gs) is None and gs.football_role == "pro"
+
+
+# ---- promotions, stocks, 100 days ------------------------------------------------
+def test_military_promotions_raise_pay():
+    from brady import jobs, military
+    gs = new_game()
+    jobs.apply(gs, "soldier")
+    assert military.rank_title(gs) == "Private" and military.insignia(gs) is None
+    base = jobs.pay_for(gs)
+    military.add_service(gs, 14)
+    assert military.rank_title(gs) == "Sergeant" and military.insignia(gs) == ("chevron", 3)
+    assert jobs.pay_for(gs) == base + 2 * military.RANK_PAY
+    gs.slot, gs.energy = 0, 100
+    jobs.work(gs, 0.9)
+    assert gs.service["soldier"] == 16
+    military.add_service(gs, 200)
+    assert military.rank_title(gs) == "General" and military.next_rank(gs) is None
+    gs.degrees.append("Aviation")
+    jobs.apply(gs, "pilot")
+    assert military.rank_title(gs) == "Second Lieutenant"         # separate branch, separate ranks
+
+
+def test_stock_market_moves_and_trading():
+    from brady import stocks
+    gs = new_game()
+    start = dict(gs.prices)
+    assert set(start) == set(stocks.STOCKS)
+    gs.money = 10_000
+    assert stocks.buy(gs, "SPRK", 10) is None and gs.portfolio["SPRK"] == 10
+    for _ in range(20):
+        gs.advance()
+    assert gs.prices != start and len(gs.price_history["SPRK"]) > 10
+    value = gs.portfolio_value()
+    money = gs.money
+    assert stocks.sell(gs, "SPRK") is None and "SPRK" not in gs.portfolio
+    assert abs(gs.money - money - value) <= 1
+    assert stocks.sell(gs, "SPRK") is not None
+    assert stocks.buy(gs, "GENH", 10_000) is not None
+
+
+def test_stockbroker_tip_and_team_stocks():
+    from brady import jobs, stocks
+    gs = new_game()
+    gs.mood = gs.hygiene = 100
+    assert jobs.apply(gs, "broker") is None
+    gs.slot, gs.energy = 0, 100
+    jobs.work(gs)
+    assert gs.tip in stocks.STOCKS and "Insider tip" in gs.log[-2] + gs.log[-1]
+    before = gs.prices["BALL"]
+    stocks.team_result(gs, "BALL", True)
+    assert gs.prices["BALL"] > before
+
+
+def test_game_lasts_100_days():
+    from brady.model import GAME_LENGTH_DAYS
+    assert GAME_LENGTH_DAYS == 100

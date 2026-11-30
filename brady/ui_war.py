@@ -77,8 +77,12 @@ class WarMixin:
         U.panel(s, box, 220, 20)
         uniform = gs.job if gs.job in ("soldier", "pilot") else "soldier"
         draw_character(s, gs.character, (box.x + 150, box.bottom - 60), 1.0, gs.mood, gs.energy, ticks=self.ticks,
-                       uniform=uniform, medals=gs.medals, fat=gs.fat_level, muscle=gs.muscle_level)
+                       uniform=uniform, medals=gs.medals, fat=gs.fat_level, muscle=gs.muscle_level,
+                       rank=military.insignia(gs))
         x = box.x + 300
+        rank = military.rank_title(gs)
+        if rank:
+            s.blit(U.F(16).render(rank, True, (230, 200, 110)), (box.x + 40, box.y + 30))
         if dep["phase"] == "brief":
             title = f"MISSION {dep['i'] + 1} OF {military.MISSIONS_PER_DEPLOYMENT}"
             name = military.mission_name(gs, dep["i"])
@@ -265,7 +269,7 @@ class WarMixin:
             pygame.draw.line(s, (255, 230, 120), (sh[0], sh[1]), (sh[0] - sh[2], sh[1] - sh[3]), 4)
         self._puffs()
         draw_character(s, gs.character, (m["x"], m["y"]), 0.42, ticks=self.ticks, uniform="soldier",
-                       medals=gs.medals, fat=gs.fat_level, muscle=gs.muscle_level)
+                       medals=gs.medals, fat=gs.fat_level, muscle=gs.muscle_level, rank=military.insignia(gs))
         mx, my = mouse
         pygame.draw.circle(s, (30, 30, 30), (mx, my), 14, 2)
         pygame.draw.line(s, (30, 30, 30), (mx - 20, my), (mx + 20, my), 2)

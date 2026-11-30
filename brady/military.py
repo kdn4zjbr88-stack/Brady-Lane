@@ -47,6 +47,7 @@ def new_day(gs) -> None:
 
 def award(gs, medal: str) -> None:
     gs.medals.append(medal)
+    add_service(gs, 3)
     gs.fame = min(30, gs.fame + 3)
     gs.say(f"You were awarded the {medal}!")
 
@@ -73,6 +74,7 @@ def resolve_mission(gs, perf: float, hp_left: float) -> str:
         gs.adjust(mood=-15)
         gs.say("You barely did anything out there. Your sergeant is furious.")
         return "ok"
+    add_service(gs, 2 + (2 if perf >= 0.85 else 0))
     if perf >= 0.85:
         award(gs, "Distinguished Flying Cross" if gs.job == "pilot" else "Silver Star")
     elif perf >= 0.6:
@@ -94,6 +96,7 @@ def end_deployment(gs) -> None:
     scores = getattr(gs, "mission_scores", [])
     gs.deployments += 1
     gs.money += DEPLOYMENT_PAY
+    add_service(gs, 5)
     award(gs, "Deployment Ribbon")
     if scores and min(scores) >= 0.9 and "Medal of Valor" not in gs.medals:
         award(gs, "Medal of Valor")
@@ -103,3 +106,66 @@ def end_deployment(gs) -> None:
 
 def medal_charm(gs) -> int:
     return sum(MEDALS[m][1] for m in set(gs.medals))
+
+
+# ---- ranks and promotions -----------------------------------------------------------
+RANKS = {
+    "soldier": ["Private", "Corporal", "Sergeant", "Staff Sergeant", "Lieutenant", "Captain", "Major", "Colonel",
+                "General"],
+    "pilot": ["Second Lieutenant", "First Lieutenant", "Captain", "Major", "Lieutenant Colonel", "Colonel",
+              "Brigadier General", "General"],
+}
+THRESHOLDS = [0, 6, 14, 24, 36, 50, 66, 84, 104]
+RANK_PAY = 20
+# insignia drawn on the uniform: (kind, count)
+INSIGNIA = {
+    "Private": None, "Corporal": ("chevron", 2), "Sergeant": ("chevron", 3), "Staff Sergeant": ("chevron", 4),
+    "Second Lieutenant": ("goldbar", 1), "Lieutenant": ("silverbar", 1), "First Lieutenant": ("silverbar", 1),
+    "Captain": ("silverbar", 2), "Major": ("leaf", 1), "Lieutenant Colonel": ("leaf", 2), "Colonel": ("eagle", 1),
+    "Brigadier General": ("star", 1), "General": ("star", 4),
+}
+
+
+def branch(gs) -> str | None:
+    return gs.job if gs.job in RANKS else None
+
+
+def rank_index(gs, br: str | None = None) -> int:
+    br = br or branch(gs)
+    return gs.ranks.get(br, 0) if br else 0
+
+
+def rank_title(gs, br: str | None = None) -> str:
+    br = br or branch(gs)
+    return RANKS[br][rank_index(gs, br)] if br else ""
+
+
+def next_rank(gs) -> tuple[str, int] | None:
+    br = branch(gs)
+    if not br:
+        return None
+    i = rank_index(gs) + 1
+    if i >= len(RANKS[br]):
+        return None
+    return RANKS[br][i], THRESHOLDS[i]
+
+
+def add_service(gs, points: int) -> None:
+    br = branch(gs)
+    if not br or points <= 0:
+        return
+    gs.service[br] = gs.service.get(br, 0) + points
+    while True:
+        i = rank_index(gs) + 1
+        if i >= len(RANKS[br]) or gs.service[br] < THRESHOLDS[i]:
+            break
+        gs.ranks[br] = i
+        title = RANKS[br][i]
+        gs.adjust(mood=20)
+        gs.fame = min(30, gs.fame + 2)
+        gs.say(f"PROMOTED to {title}! New insignia on your uniform and +${RANK_PAY}/shift. Salute!")
+
+
+def insignia(gs):
+    br = branch(gs)
+    return INSIGNIA.get(rank_title(gs)) if br else None

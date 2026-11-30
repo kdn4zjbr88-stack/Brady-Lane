@@ -11,7 +11,7 @@ from typing import Callable
 import pygame
 
 from . import (actions, baseball, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
-               scenery, shops, texting, university, upgrades)
+               scenery, shops, stocks, texting, university, upgrades)
 from .art import draw_baby, draw_character, draw_pet, shade
 from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, GAME_LENGTH_DAYS, HAIR_COLORS,
                     ONESIE_COLORS, PIERCINGS, SWIPES_PER_DAY, TOWN_NAME, Character, GameState, Partner,
@@ -521,8 +521,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         if not n.decline and aff >= 35:
             opts.append(Option("Ask on a date", "$25 · +Affection", romance(npcs.go_on_date)))
         if not n.decline and aff >= 65:
-            opts.append(Option("Come over tonight?", "Meet at your place" if gs.is_night_time else "Ask in the evening",
-                               romance(npcs.invite_home) if gs.is_night_time else None))
+            opts.append(Option("Come over to my place?", "Meet at your bed, any time of day", romance(npcs.invite_home)))
         if any(v > 0 for v in gs.gifts.values()):
             opts.append(Option("Give a gift", ", ".join(k for k, v in gs.gifts.items() if v > 0),
                                lambda: self.gift_menu(n)))
@@ -569,7 +568,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                 ok = gs.slot in job.slots
                 game = {"kitchen": " · cook the orders", "range": " · target practice",
                         "flight": " · fly the mission"}.get(job.minigame, "")
-                out.append(Option(f"Work a shift (~${jobs.pay_for(gs)})", f"{job.title} · {hours}{game}",
+                title = f"{military.rank_title(gs)}, {job.title}" if job.key in military.RANKS else job.title
+                out.append(Option(f"Work a shift (~${jobs.pay_for(gs)})", f"{title} · {hours}{game}",
                                   self.begin_shift if ok else None))
             else:
                 need = f" · needs charm {job.min_charm}" if job.min_charm else ""
@@ -653,6 +653,23 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         opts.append(Option("Just enjoy the moment", "Keep it casual", self.close_after(lambda: None)))
         note = "" if relationships.can_ask(gs, who) else " (You're already seeing someone. Careful...)"
         self.popup = Popup("Afterglow", opts, text=f"{who.name} is lying next to you, smiling at the ceiling.{note}")
+
+    def open_stocks(self):
+        self.popup = None
+        self.phone_open, self.phone_tab = True, "stocks"
+
+    def draw_ticker(self, ox, oy):
+        gs, s = self.gs, self.screen
+        r = pygame.Rect(150 - ox, 80 - oy, 800, 96)
+        syms = list(stocks.STOCKS)
+        for i, sym in enumerate(syms):
+            col_x = r.x + 16 + (i % 5) * 158
+            row_y = r.y + 12 + (i // 5) * 42
+            ch = stocks.change_pct(gs, sym)
+            col = GOOD if ch >= 0 else BAD
+            s.blit(F(15).render(sym, True, (255, 220, 90)), (col_x, row_y))
+            s.blit(F(15).render(f"{gs.prices[sym]:.2f}", True, (240, 240, 240)), (col_x + 50, row_y))
+            s.blit(F(12).render(f"{'+' if ch >= 0 else ''}{ch * 100:.1f}%", True, col), (col_x + 50, row_y + 18))
 
     def football_popup(self, key, spot):
         gs = self.gs
@@ -901,6 +918,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                                 self.do(A.buy_supplies)),
                          Option("Painkillers x3", f"${A.PAINKILLER_PRICE} · for cramps", self.do(A.buy_painkillers))]
             return Popup("Pharmacy", opts + self.job_options("pharmacy") + self.chat_option(spot))
+        if key == "trade":
+            return Popup("Genitopia Exchange", [
+                Option("Trade stocks", f"Portfolio ${gs.portfolio_value():.0f}", self.open_stocks),
+                *self.job_options("exchange"), *self.chat_option(spot)],
+                text=gs.news[-1] if gs.news else "Markets are open. Prices move every few hours.")
         if key == "sink":
             return Popup("Bathroom sink", [Option("Drink water", "Free · +Hydration", self.do(A.drink_water))])
         if key == "fountain":
@@ -916,8 +938,15 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                                       "3 combat missions · $300 + medals" if not orders else "Your unit ships out now",
                                       self.start_deployment))
             medals = sorted(set(gs.medals))
-            return Popup("Fort Genitopia recruiting", opts + self.chat_option(spot),
-                         text=("Medals: " + ", ".join(medals)) if medals else "")
+            info = []
+            if military.branch(gs):
+                br = military.branch(gs)
+                nxt = military.next_rank(gs)
+                info.append(f"Rank: {military.rank_title(gs)} ({gs.service.get(br, 0)} service pts"
+                            + (f", {nxt[1]} for {nxt[0]})" if nxt else ", top rank!)"))
+            if medals:
+                info.append("Medals: " + ", ".join(medals))
+            return Popup("Fort Genitopia recruiting", opts + self.chat_option(spot), text="  ·  ".join(info))
         if key == "range":
             if gs.job == "soldier":
                 return Popup("Shooting range", self.job_options("base")[:1])
@@ -1163,7 +1192,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
 
         person(gs.character, self.me.x, self.me.y, self.me.frame, mood=gs.mood, energy=gs.energy,
                hygiene=gs.hygiene, infected=gs.infection is not None, piercings=gs.piercings, belly=gs.belly_stage,
-               fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals)
+               fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
+               rank=military.insignia(gs))
         b = gs.baby
         if b and not gs.baby_needs_setup:
             if not b.in_crib:
@@ -1183,6 +1213,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                                                                          SPOUSE_SPOT[1] - oy - 132)))
         if self.room == "ballpark":
             drawables.append((0, lambda: self.draw_scoreboard(ox, oy)))
+        if self.room == "exchange":
+            drawables.append((0, lambda: self.draw_ticker(ox, oy)))
         if self.room == "petshop":                      # pets on display in their cages
             for kind, (x, y) in zip(("testicles", "ovaries", "sperm"), ((135, 380), (400, 392), (665, 380))):
                 drawables.append((y, lambda k=kind, x=x, y=y: draw_pet(s, k, (x - ox, y - oy), 0.62, self.ticks)))
@@ -1367,7 +1399,10 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         tabs = [("swipe", "Spark"), ("matches", "Matches")]
         if relationships.current(self.gs):
             tabs.append(("texts", "Texts"))
+        tabs.append(("stocks", "Stocks"))
         tabs.append(("bills", "Bills"))
+        if len(tabs) >= 5:
+            tabs = [(k, "Match" if k == "matches" else lbl) for k, lbl in tabs]
         if self.gs.character.kind == "vagina":
             tabs.append(("cycle", "Cycle"))
         return tabs
@@ -1377,7 +1412,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         tabs = self.phone_tabs()
         tw = (320 - 8 * (len(tabs) - 1)) / len(tabs)
         btns = {f"tab_{k}": Button((P.x + 20 + i * (tw + 8), P.y + 52, tw, 34), label, color=(70, 60, 88),
-                                   size=19 if len(tabs) < 4 else 15 if len(tabs) == 4 else 12)
+                                   size=19 if len(tabs) < 4 else 15 if len(tabs) == 4 else 12 if len(tabs) == 5 else 11)
                 for i, (k, label) in enumerate(tabs)}
         blocked = gs.phone_off and self.phone_tab in ("swipe", "matches")
         if self.phone_tab == "swipe" and not blocked:
@@ -1392,6 +1427,14 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
             for i, (k, (label, _, _)) in enumerate(texting.MESSAGES.items()):
                 btns[("send", k)] = Button((P.x + 20 + (i % 2) * 162, P.bottom - 186 + (i // 2) * 52, 156, 44), label,
                                            color=(160, 60, 105), size=13)
+        elif self.phone_tab == "stocks":
+            for i, sym in enumerate(stocks.STOCKS):
+                btns[("pick", sym)] = Button((P.x + 14, P.y + 96 + i * 42, 332, 38), "", color=(245, 240, 248))
+            sel = getattr(self, "stock_sel", "BEAN")
+            for i, (label, kind, n) in enumerate((("Buy 1", "buy", 1), ("Buy 10", "buy", 10),
+                                                  ("Sell 1", "sell", 1), ("Sell all", "sell", None))):
+                btns[(kind, sel, n)] = Button((P.x + 14 + i * 84, P.bottom - 62, 78, 40), label,
+                                              color=(60, 160, 100) if kind == "buy" else (170, 60, 70), size=14)
         elif self.phone_tab == "bills":
             for i, b in enumerate(gs.bills):
                 btns[("pay", b.key)] = Button((P.right - 104, P.y + 112 + i * 70, 84, 44), "Pay", color=(60, 160, 100))
@@ -1491,6 +1534,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
             self.draw_cycle_app(P, dark, soft)
         elif self.phone_tab == "texts":
             self.draw_texts(P, dark, soft, mouse, btns)
+        elif self.phone_tab == "stocks":
+            self.draw_stocks(P, dark, soft, mouse, btns)
 
     def draw_texts(self, P, dark, soft, mouse, btns):
         s, gs = self.screen, self.gs
@@ -1527,6 +1572,41 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         for k, b in btns.items():
             if isinstance(k, tuple) and k[0] == "send":
                 b.draw(s, mouse, enabled=left > 0 and not gs.phone_off)
+
+    def draw_stocks(self, P, dark, soft, mouse, btns):
+        s, gs = self.screen, self.gs
+        sel = getattr(self, "stock_sel", "BEAN")
+        for i, sym in enumerate(stocks.STOCKS):
+            row = pygame.Rect(P.x + 14, P.y + 96 + i * 42, 332, 38)
+            pygame.draw.rect(s, (255, 236, 246) if sym == sel else (255, 255, 255), row, border_radius=10)
+            ch = stocks.change_pct(gs, sym)
+            col = (40, 160, 90) if ch >= 0 else (210, 60, 70)
+            s.blit(F(15).render(sym, True, dark), (row.x + 10, row.y + 4))
+            s.blit(F(10, False).render(stocks.STOCKS[sym][0][:18], True, soft), (row.x + 10, row.y + 22))
+            hist = gs.price_history.get(sym, [])[-16:]
+            if len(hist) > 1:
+                lo, hi = min(hist), max(hist)
+                pts = [(row.x + 130 + j * 60 / (len(hist) - 1),
+                        row.bottom - 8 - (v - lo) / ((hi - lo) or 1) * 22) for j, v in enumerate(hist)]
+                pygame.draw.lines(s, col, False, pts, 2)
+            pr = F(15).render(f"${gs.prices[sym]:.2f}", True, dark)
+            s.blit(pr, pr.get_rect(topright=(row.right - 64, row.y + 4)))
+            pc = F(12).render(f"{'+' if ch >= 0 else ''}{ch * 100:.1f}%", True, col)
+            s.blit(pc, pc.get_rect(topright=(row.right - 64, row.y + 21)))
+            own = gs.portfolio.get(sym, 0)
+            ot = F(12).render(f"{own} sh" if own else "-", True, dark if own else soft)
+            s.blit(ot, ot.get_rect(topright=(row.right - 8, row.y + 12)))
+        value = gs.portfolio_value()
+        basis = sum(gs.cost_basis.values())
+        pl = value - basis
+        line = f"Cash ${gs.money} · Stocks ${value:.0f} · {'+' if pl >= 0 else '-'}${abs(pl):.0f}"
+        s.blit(F(13).render(line, True, (40, 160, 90) if pl >= 0 else (210, 60, 70)), (P.x + 18, P.bottom - 92))
+        if gs.tip:
+            s.blit(F(11, False).render(f"Insider tip today: {gs.tip}", True, ACCENT), (P.x + 18, P.bottom - 76))
+        for k, b in btns.items():
+            if isinstance(k, tuple) and k[0] in ("buy", "sell"):
+                b.draw(s, mouse)
+        s.blit(F(11, False).render(f"Selected: {sel}", True, soft), (P.right - 110, P.bottom - 76))
 
     def draw_cycle_app(self, P, dark, soft):
         s, gs = self.screen, self.gs
@@ -1591,6 +1671,13 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                 p = list(reversed(self.gs.matches))[k[1]]
                 actions.text_match(self.gs, p)
                 self.phone_open = False
+            elif isinstance(k, tuple) and k[0] == "pick":
+                self.stock_sel = k[1]
+            elif isinstance(k, tuple) and k[0] in ("buy", "sell"):
+                fn = stocks.buy if k[0] == "buy" else stocks.sell
+                err = fn(self.gs, k[1], k[2])
+                if err:
+                    self.show_toast(err)
             elif isinstance(k, tuple) and k[0] == "send":
                 err = texting.send(self.gs, k[1])
                 if err:
@@ -1814,7 +1901,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         self.screen.blit(r, r.get_rect(center=(W // 2, 118)))
         draw_character(self.screen, gs.character, (W // 2 - (40 if gs.baby else 0), 420), 0.8, gs.mood, gs.energy,
                        gs.hygiene, gs.infection is not None, self.ticks, gs.piercings, gs.belly_stage,
-                       fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals)
+                       fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
+               rank=military.insignia(gs))
         if gs.baby:
             draw_baby(self.screen, gs.baby, (W // 2 + 90, 420), 1.0, self.ticks)
         lines = [

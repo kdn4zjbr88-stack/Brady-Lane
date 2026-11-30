@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 TOWN_NAME = "Genitopia"
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 TIME_SLOTS = ["Morning", "Afternoon", "Evening", "Night"]
-GAME_LENGTH_DAYS = 30
+GAME_LENGTH_DAYS = 100
 PREGNANCY_SHOWS_AFTER = 4     # days until symptoms show up
 LABOR_AFTER = 12              # days from conception to labor (game time is compressed)
 SWIPES_PER_DAY = 12
@@ -209,6 +209,15 @@ class GameState:
     deployments: int = 0
     medals: list[str] = field(default_factory=list)
     discharged: bool = False
+    ranks: dict = field(default_factory=dict)    # branch -> rank index
+    service: dict = field(default_factory=dict)  # branch -> service points
+    # stock market
+    prices: dict = field(default_factory=dict)
+    price_history: dict = field(default_factory=dict)
+    portfolio: dict = field(default_factory=dict)  # symbol -> shares
+    cost_basis: dict = field(default_factory=dict)  # symbol -> total paid
+    tip: str = ""
+    news: list = field(default_factory=list)
     # football
     football_role: str = ""                      # "" / college / pro
     fg_made: int = 0
@@ -253,6 +262,9 @@ class GameState:
         if not self.bills:
             self.bills = starting_bills()
         self.cycle_day = self.rng.randint(1, 10)
+        from .stocks import init_market
+        if not self.prices:
+            init_market(self)
 
     # ---- helpers -------------------------------------------------------
     @property
@@ -377,6 +389,8 @@ class GameState:
             if self.game_over:
                 return
             self._tick()
+            from .stocks import tick as market_tick
+            market_tick(self)
             self.slot += 1
             if self.slot == 3:
                 from .baseball import simulate_if_missed
@@ -579,4 +593,8 @@ class GameState:
                    + len(self.upgrades) * 20 + self.team_wins * 10 + len(self.pets) * 15
                    + {"": 0, "dating": 40, "engaged": 80, "married": 150}[self.relationship]
                    + self.protected_hookups * 15 - self.infections_caught * 40
-                   + len(self.medals) * 40 + self.fg_made * 10 - (150 if self.dead else 0))
+                   + len(self.medals) * 40 + self.fg_made * 10 - (150 if self.dead else 0)
+                   + self.portfolio_value() / 10 + sum(self.ranks.values()) * 25)
+
+    def portfolio_value(self) -> float:
+        return sum(self.prices.get(sym, 0) * n for sym, n in self.portfolio.items())

@@ -51,6 +51,8 @@ def finish_game(gs, ballers: int, them: int, you_played: bool) -> None:
     gs.played_today = True
     from .casino import settle_bets
     settle_bets(gs, ballers, them)
+    from .stocks import team_result
+    team_result(gs, "BALL", won)
     if you_played:
         gs.fame = min(30, gs.fame + (4 if won else 1))
         if won:

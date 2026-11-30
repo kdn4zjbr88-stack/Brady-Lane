@@ -174,14 +174,12 @@ def swipe(gs: GameState, p: Partner, right: bool) -> bool | str:
 
 
 def text_match(gs: GameState, p: Partner) -> str | None:
-    if not gs.is_night_time:
-        gs.say(f"{p.name}: \"busy rn, text me tonight ;)\"")
-        return None
     gs.date = p
     gs.date_place = "apartments"
     from .relationships import chat_with_partner
     chat_with_partner(gs, p)
-    gs.say(f"{p.name}: \"come over. Apartments, unit 4. door's open.\"")
+    when = "tonight" if gs.is_night_time else "right now"
+    gs.say(f"{p.name}: \"come over {when}. Apartments, unit 4. door's open.\"")
     return None
 
 

@@ -287,7 +287,31 @@ CAMO = [(95, 110, 65), (70, 82, 48), (130, 120, 80), (50, 60, 38)]
 FLIGHT = (95, 110, 80)
 
 
-def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed):
+def _insignia(pen, ins, x, y):
+    kind, n = ins
+    gold, silver = (230, 190, 70), (215, 220, 230)
+    if kind == "chevron":
+        for i in range(min(n, 3)):
+            pen.stroke(gold, [(x - 7, y + i * 5), (x, y - 5 + i * 5), (x + 7, y + i * 5)], 2.2)
+        if n > 3:
+            pen.stroke(gold, [(x - 7, y + 14), (x, y + 18), (x + 7, y + 14)], 2.2)
+    elif kind in ("goldbar", "silverbar"):
+        for i in range(n):
+            pen.rrect(gold if kind == "goldbar" else silver, x - 4 + i * 8, y + 4, 5, 14, 1)
+    elif kind == "leaf":
+        for i in range(n):
+            pen.blob(gold if i == 0 else silver, x - 3 + i * 9, y + 4, 9, 12, steps=3)
+    elif kind == "eagle":
+        pen.poly(silver, [(x - 9, y), (x, y + 8), (x + 9, y), (x + 4, y + 12), (x - 4, y + 12)])
+    else:  # stars
+        for i in range(n):
+            cx, cy, r = x - (n - 1) * 4.5 + i * 9, y + 6, 4.5
+            pts = [(cx + math.cos(math.pi / 2 + k * math.pi / 5) * (r if k % 2 == 0 else r * 0.45),
+                    cy - math.sin(math.pi / 2 + k * math.pi / 5) * (r if k % 2 == 0 else r * 0.45)) for k in range(10)]
+            pen.poly(silver, pts)
+
+
+def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
     """A uniform band wrapped around the body between y_top and y_bot, with medal ribbons."""
     band = pen.rect(x, (y_top + y_bot) / 2, half_w * 2, y_bot - y_top)
     pen.s.set_clip(band)
@@ -315,13 +339,15 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed):
             pen.rrect(c, rx - 4 + j * 8 / len(cols), ry, 8 / len(cols) + 0.5, 5, 0)
     if shown:
         pen.blob((230, 190, 70), x + half_w * 0.35, y_top + 26, 9, 9, steps=4, light=1.4)
+    if rank:
+        _insignia(pen, rank, x - half_w * 0.55, y_top + 6)
 
 
 UNIFORM_HATS = {"soldier": "army", "pilot": "pilothelmet"}
 
 
 def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, fat=0, muscle=0,
-                     uniform="", medals=()):
+                     uniform="", medals=(), rank=None):
     w, h = CANVAS
     surf = pygame.Surface((round(w * k), round(h * k)), pygame.SRCALPHA)
     pen = Pen(surf, k)
@@ -351,7 +377,7 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, f
         pen.alpha_ellipse((255, 255, 255, 40), -6, -250, 40, 14)
         fx, fy = 0, -150
         if uniform:
-            _uniform(pen, uniform, 0, -116, -76, sw / 2 + 2, medals, seed)
+            _uniform(pen, uniform, 0, -116, -76, sw / 2 + 2, medals, seed, rank)
         _face(pen, skin, hair, fx, fy, mood, tired)
         spots = {"Ear": (-36, fy - 4), "Eyebrow": (28, fy - 17), "Lip": (12, fy + 30),
                  "Tongue": (0, fy + 26), "Intimate": (0, -264)}
@@ -381,7 +407,7 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, f
         pen.alpha_ellipse((255, 255, 255, 50), -lab_w * 0.18, lab_cy - lab_h * 0.25, lab_w * 0.2, lab_h * 0.3)
         fx, fy = 0, -210
         if uniform:
-            _uniform(pen, uniform, 0, -178, -142, bw / 2 - 16, medals, seed)
+            _uniform(pen, uniform, 0, -178, -142, bw / 2 - 16, medals, seed, rank)
         _face(pen, skin, hair, fx, fy, mood, tired)
         if fat >= 2:                                       # double chin
             pen.alpha_ellipse((0, 0, 0, 22), fx, fy + 40, 54, 14)
@@ -431,14 +457,15 @@ def draw_shadow(surf, feet, w):
 
 def draw_character(surf, look: Character, feet, scale=1.0, mood=70, energy=80, hygiene=80,
                    infected=False, ticks=0, piercings=(), belly=0, frame=-1, shadow=True, bob=True, fat=0, muscle=0,
-                   uniform="", medals=()):
+                   uniform="", medals=(), rank=None):
     """Draw a mascot standing with its feet at `feet`. frame: -1 idle, 0-3 walk cycle."""
     scale = round(scale, 2)
     mb, tired = _mood_bucket(mood), energy < 25
     key = ("c", look.kind, look.body_color, look.hair_color, look.accessory, look.name,
-           scale, mb, tired, belly, frame, tuple(sorted(piercings)), fat, muscle, uniform, tuple(sorted(set(medals))))
+           scale, mb, tired, belly, frame, tuple(sorted(piercings)), fat, muscle, uniform, tuple(sorted(set(medals))),
+           rank)
     sprite = _scaled(key, lambda k: _paint_character(look, k, mb, tired, belly, frame, piercings, fat, muscle,
-                                                     uniform, tuple(sorted(set(medals)))), scale)
+                                                     uniform, tuple(sorted(set(medals))), rank), scale)
     x, y = feet
     if shadow:
         draw_shadow(surf, feet, 120 * scale)

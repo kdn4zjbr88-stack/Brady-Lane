@@ -154,6 +154,9 @@ def finish_game(gs, league: str, home: int, away: int, played: bool) -> None:
             gs.say(f"Game check from the Tight Ends: ${PRO_PAY}.")
     from .casino import settle_football_bets
     settle_football_bets(gs, league, home, away)
+    if league == "pro":
+        from .stocks import team_result
+        team_result(gs, "TEND", won)
 
 
 # ---- kicking ---------------------------------------------------------------------------

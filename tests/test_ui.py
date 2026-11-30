@@ -156,8 +156,8 @@ def test_townsperson_date_at_your_place():
     stand_on(app, "talk:jaz")
     app.choose(0)                                        # Talk
     labels = [o.label for o in app.popup.options]
-    assert "Flirt" in labels and "Ask on a date" in labels and "Come over tonight?" in labels
-    app.choose(labels.index("Come over tonight?"))
+    assert "Flirt" in labels and "Ask on a date" in labels and "Come over to my place?" in labels
+    app.choose(labels.index("Come over to my place?"))
     assert gs.date.name == "Jaz" and gs.date_place == "home"
     assert not any(h.key == "talk:jaz" for h in app.hotspots())
     app.warp("home")
@@ -547,3 +547,38 @@ def test_drink_water_spots():
     stand_on(app, "sink")
     app.choose(0)
     assert gs.hydration > 50
+
+
+def test_exchange_and_stocks_app():
+    app = new_app()
+    gs = app.gs
+    gs.money = 1000
+    app.warp("exchange")
+    app.frame([])
+    stand_on(app, "trade")
+    app.choose(0)
+    assert app.phone_open and app.phone_tab == "stocks"
+    app.frame([])
+    pick = app.phone_buttons()[("pick", "WRAP")]
+    app.click_phone(pick.rect.center)
+    buy = app.phone_buttons()[("buy", "WRAP", 10)]
+    app.click_phone(buy.rect.center)
+    assert gs.portfolio.get("WRAP") == 10
+    sell = app.phone_buttons()[("sell", "WRAP", None)]
+    app.click_phone(sell.rect.center)
+    assert "WRAP" not in gs.portfolio
+    app.frame([])
+
+
+def test_daytime_hookup_by_text():
+    app = new_app()
+    gs = app.gs
+    assert gs.slot == 0
+    p = actions.new_profile(gs)
+    gs.matches.append(p)
+    app.phone_open, app.phone_tab = True, "matches"
+    btn = app.phone_buttons()[("text", 0)]
+    app.click_phone(btn.rect.center)
+    assert gs.date is p
+    stand_on(app, "door:apartments")
+    assert app.active_popup().options[0].fn is not None

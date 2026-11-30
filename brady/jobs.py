@@ -41,6 +41,8 @@ JOBS = {
                    {"energy": -22, "hygiene": -20, "mood": 2}, "Range practice builds muscle", minigame="range"),
     "pilot": Job("pilot", "Air Force pilot", "base", 130, (0, 1), 0,
                  {"energy": -16, "mood": 8}, "You fly a jet. Every day.", degree="Aviation", minigame="flight"),
+    "broker": Job("broker", "Stockbroker", "exchange", 90, (0, 1), 40,
+                  {"energy": -14, "mood": -2, "hygiene": -4}, "A daily insider tip on Genitopia stocks"),
     "manager": Job("manager", "Office manager", "office", 110, (0, 1), 0,
                    {"energy": -14, "mood": -2}, "Corner office", degree="Business"),
     "nurse": Job("nurse", "Nurse", "clinic", 105, (0, 1, 2), 0,
@@ -52,7 +54,8 @@ RAISE = 10
 
 def pay_for(gs) -> int:
     job = JOBS[gs.job]
-    return job.pay + RAISE * (gs.shifts // RAISE_EVERY)
+    from .military import RANK_PAY, rank_index
+    return job.pay + RAISE * (gs.shifts // RAISE_EVERY) + RANK_PAY * rank_index(gs)
 
 
 def apply(gs, key: str) -> str | None:
@@ -118,6 +121,9 @@ def work(gs, performance: float | None = None) -> str | None:
     elif job.key == "soldier":
         gs.muscle = min(100, gs.muscle + 5)
         gs.fat = max(0, gs.fat - 3)
+    elif job.key == "broker":
+        from .stocks import give_tip
+        extra = " " + give_tip(gs)
     elif job.key == "nurse" and gs.infection:
         gs.say(f"Dr. Ova spots your {gs.infection.lower()} on shift and treats it for free.")
         gs.infection = None
@@ -129,6 +135,9 @@ def work(gs, performance: float | None = None) -> str | None:
     gs.money += pay
     gs.adjust(**job.effects)
     gs.shifts += 1
+    if job.key in ("soldier", "pilot"):
+        from .military import add_service
+        add_service(gs, 1 + (1 if performance is not None and performance > 0.8 else 0))
     gs.say(f"Worked a shift as {job.title.lower()}: +${pay}{extra}")
     if gs.shifts % RAISE_EVERY == 0:
         gs.say(f"You got a raise! Now ${pay_for(gs)}/shift.")

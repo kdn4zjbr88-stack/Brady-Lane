@@ -864,6 +864,16 @@ def paint_furniture(s, kind, r, rng):
         grad(s, r.inflate(-24, -40).move(0, 10), (30, 30, 34), (20, 20, 24), 6)
         grad(s, (r.x + 10, r.y + 6, r.w - 20, 20), (90, 95, 105), (60, 62, 70), 6)
         pygame.draw.rect(s, (90, 200, 120), (r.centerx - 14, r.y + 11, 28, 8), border_radius=2)
+    elif kind == "tickerboard":
+        grad(s, r, (20, 24, 30), (8, 10, 14), 8)
+        pygame.draw.rect(s, (60, 70, 80), r, 3, border_radius=8)
+    elif kind == "tradedesk":
+        grad(s, r, (60, 60, 70), (35, 35, 42), 8)
+        for i in range(2):
+            m = pygame.Rect(r.x + 16 + i * (r.w // 2), r.y - 22, r.w // 2 - 26, 30)
+            grad(s, m, (30, 32, 40), (15, 16, 20), 4)
+            pts = [(m.x + 4 + j * (m.w - 8) / 6, m.bottom - 6 - ((j * 37 + i * 11) % 17)) for j in range(7)]
+            pygame.draw.lines(s, (90, 220, 120) if i else (230, 80, 80), False, pts, 2)
     elif kind == "armydesk":
         grad(s, r, (95, 105, 70), (65, 72, 48), 6)
         grad(s, (r.x, r.y, r.w, 16), (120, 130, 90), (90, 100, 66), 6)

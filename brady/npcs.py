@@ -555,6 +555,18 @@ NPCS += [
               ("What's synergy?", "\"Exactly.\"")),
         ]),
 ]
+NPCS.append(Npc("chad", "Chad Stockwell", "Senior broker, Genitopia Exchange",
+                 Character("penis", "Chad", "Beige", "Blonde", "bowtie"), "exchange", (550, 392), 33, daily=[
+    L("Buy low, sell high. That's literally the whole job. Don't tell my clients.",
+      ("Genius", "\"I know. That's why I drive a Tesla.\""),
+      ("What should I buy?", "\"Spark is volatile. Volatile means opportunity, baby.\"", None, 5)),
+    L("The market's been wild this {weekday}. I've had four espressos and one existential crisis.",
+      ("Only one?", "\"It's still morning.\""),
+      ("Take a break", "\"Breaks are for the poor. ...Kidding. Mostly.\"", None, 5)),
+    L("Diamond hands, bro. You hold through the dip. Unless it's a really big dip. Then you panic.",
+      ("Diamond hands!", "\"THAT'S what I'm talking about!\"", None, 6),
+      ("Sounds risky", "\"Life is risk. Also, diversify.\"")),
+], sti_risk=0.12))
 NPCS.append(Npc("bubba", "Coach Bubba", "Football coach", Character("penis", "Coach Bubba", "Tan", "Gray", "redcap"),
                  "bowl", (380, 740), 52, daily=[
     L("Football is life! Everything else is just... halftime.",
@@ -708,8 +720,6 @@ def invite_home(gs, npc: Npc) -> str | None:
         return None
     if affection(gs, npc) < 65:
         return f"{npc.name} wants to take things slower. Go on more dates."
-    if not gs.is_night_time:
-        return "\"Tonight, maybe? Ask me this evening.\""
     gs.date = as_partner(gs, npc)
     gs.date_place = "home"
     tub = " And bring your swimsuit... or don't." if "hottub" in gs.upgrades else ""

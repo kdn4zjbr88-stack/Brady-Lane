@@ -1,6 +1,6 @@
 # Brady
 
-A cheeky adults-only life sim set in the town of **Genitopia**. Pick your character (a penis or a vagina), choose skin and hair colour, then walk around town keeping them healthy, clean, happy and safe for 30 days. Every resident of Genitopia is a soft-shaded cartoon mascot.
+A cheeky adults-only life sim set in the town of **Genitopia**. Pick your character (a penis or a vagina), choose skin and hair colour, then walk around town keeping them healthy, clean, happy and safe for 100 days. Every resident of Genitopia is a soft-shaded cartoon mascot.
 
 ## Run
 
@@ -48,6 +48,7 @@ Walk up to a door, furniture, a resident or an event and choices pop up.
 | Genitopia University | Enroll in Business, Nursing or Aviation; classes with pop quizzes; graduate into better jobs (Professor Fallopia) |
 | Fort Genitopia | Military base: soldier and pilot jobs, shooting range, flight simulator (Sgt. Stiff, Captain Ace) |
 | Genitopia Bowl | Football: the college GU Fighting Sperm (Saturdays) and the pro Genitopia Tight Ends (Sundays). Watch live, kick field goals, walk on / try out (Coach Bubba) |
+| Genitopia Exchange | Live stock ticker; trade stocks; stockbroker job with daily insider tips (Chad Stockwell) |
 | Big Balls Casino | Afternoon to night: slots, blackjack with Lucky, roulette and a sportsbook. Job: card dealer |
 | Apartments | Your date's bedroom, unlocked when someone is expecting you |
 | Rock Solid Jewelers | Engagement rings and necklaces (Goldie) |
@@ -102,6 +103,14 @@ Soldiers and pilots wear their uniform (camo and helmet, or flight suit and flig
 
 Good performance earns the Bronze Star, Silver Star or Distinguished Flying Cross; a flawless deployment earns the Medal of Valor; every deployment pays $300 and the Deployment Ribbon. Get shot down and you're wounded (Purple Heart) or, if you weren't doing your duty or were already in bad shape, **killed in action**. Medals add charm.
 
+## Promotions
+
+Military service earns service points (shifts, missions, deployments, medals). Soldiers rise from Private through Corporal, Sergeant, Staff Sergeant, Lieutenant, Captain, Major and Colonel to General; pilots from Second Lieutenant to General. Each rank adds $20 a shift and shows on your uniform as chevrons, bars, leaves, an eagle or stars.
+
+## Stocks
+
+Open the phone's **Stocks** app (or the trading desk at the Genitopia Exchange) to buy and sell shares in Genitopia companies: Bean's Diner, Club Velvet, Spark, the Ballers, the Tight Ends, Big Balls Casino, Wrap-It Condoms, Screw & Nail and Genitopia General. Prices move every few hours, jump on market news, and the team stocks follow game results. Stockbrokers get a daily insider tip.
+
 ## Staying alive
 
 You need food, water (new Hydration bar) and sleep. Drink at your bathroom sink, the fountain in Genitopia Square, or buy a soda. Run any of them down to zero and you get urgent warnings, then you die of starvation, dehydration or exhaustion.
@@ -136,7 +145,7 @@ If you're pregnant (and know it), Dr. Ova at Genitopia General can talk you thro
 
 ## Dating
 
-Open the phone and swipe right or left. Matches depend on your charm (hygiene, mood, piercings). Text a match in the evening to get invited over to the Apartments.
+Open the phone and swipe right or left. Matches depend on your charm (hygiene, mood, piercings). Text a match any time of day to get invited over to the Apartments.
 
 ## Risk, pregnancy and babies
 

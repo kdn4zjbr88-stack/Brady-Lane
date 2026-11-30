@@ -55,6 +55,7 @@ def live_days(gs, until):
     gs.period_supplies = 999
     while not until() and not gs.game_over:
         pay_all(gs)
+        actions.drink_water(gs)
         actions.eat(gs)
         actions.shower(gs)
         if gs.baby:
@@ -68,6 +69,7 @@ def test_pregnancy_shows_then_labor_then_baby():
     gs.rng.random = lambda: 0.0  # every roll hits
     actions.hook_up(gs, partner("penis"), "inside")
     assert gs.conception is not None and gs.belly_stage == 0
+    gs.rng.random = lambda: 0.5              # normal luck from here on (no morning sickness every turn)
     assert not any("regnant" in x for x in gs.symptoms())
     live_days(gs, lambda: gs.visibly_pregnant)
     assert gs.belly_stage >= 1 and any("Pregnant" in x for x in gs.symptoms())
@@ -179,6 +181,7 @@ def test_surviving_all_days_ends_game():
     gs.money = 10_000
     while not gs.game_over:
         pay_all(gs)
+        actions.drink_water(gs)
         actions.eat(gs)
         actions.shower(gs)
         actions.sleep(gs)
@@ -687,3 +690,82 @@ def test_partner_moves_in_and_is_home():
     assert coach in npcs.npcs_in("home", gs)
     gs.slot = 0
     assert coach not in npcs.npcs_in("home", gs)
+
+
+# ---- war, medals, death, football ------------------------------------------------
+def test_deployment_orders_awol_and_medals():
+    from brady import jobs, military
+    gs = new_game()
+    jobs.apply(gs, "soldier")
+    gs.shifts = 3
+    gs.rng.random = lambda: 0.0
+    military.new_day(gs)
+    assert gs.deploy_orders_day == gs.day
+    gs.day += 2
+    military.new_day(gs)
+    assert gs.job is None and gs.discharged                      # AWOL
+    jobs.apply(gs, "soldier")
+    assert military.start_deployment(gs) is None
+    gs.rng.random = lambda: 0.5
+    assert military.resolve_mission(gs, 0.95, 80) == "ok" and "Silver Star" in gs.medals
+    assert military.resolve_mission(gs, 0.7, 50) == "ok" and "Bronze Star" in gs.medals
+    military.end_deployment(gs)
+    assert "Deployment Ribbon" in gs.medals and gs.deployments == 1
+
+
+def test_wounded_and_killed_in_action():
+    from brady import jobs, military
+    gs = new_game()
+    jobs.apply(gs, "pilot") if False else jobs.apply(gs, "soldier")
+    gs.rng.random = lambda: 0.5
+    assert military.resolve_mission(gs, 0.6, 0) == "wounded" and "Purple Heart" in gs.medals
+    gs2 = new_game()
+    jobs.apply(gs2, "soldier")
+    gs2.rng.random = lambda: 0.5
+    assert military.resolve_mission(gs2, 0.1, 0) == "kia"
+    assert gs2.game_over and gs2.dead and "Killed in action" in gs2.end_reason
+
+
+def test_dying_of_thirst_hunger_and_exhaustion():
+    gs = new_game()
+    gs.money = 10_000
+    while not gs.game_over:                     # eats and sleeps but never drinks
+        actions.eat(gs)
+        actions.sleep(gs)
+    assert gs.dead and "dehydration" in gs.end_reason
+    gs2 = new_game()
+    while not gs2.game_over:                    # drinks but never eats
+        actions.drink_water(gs2)
+        actions.sleep(gs2)
+    assert gs2.dead and "starved" in gs2.end_reason
+    gs3 = new_game()
+    gs3.money = 10_000
+    while not gs3.game_over:                    # never sleeps
+        actions.drink_water(gs3)
+        actions.eat(gs3)
+    assert gs3.dead and "exhaustion" in gs3.end_reason
+    assert any("STARVING" in m or "DEHYDRATED" in m or "EXHAUSTION" in m for m in gs2.log + gs3.log)
+
+
+def test_football_schedule_sim_kicks_and_roles():
+    from brady import casino, football
+    gs = new_game()
+    gs.day, gs.slot = 6, 1                      # day 6 is a Saturday
+    assert football.game_on(gs) == "college"
+    sim = football.new_sim(gs, "college")
+    drives = []
+    while not sim.over:
+        drives.append(sim.next_drive(gs.rng))
+    assert drives and sim.score["home"] != sim.score["away"] and all(d.text for d in drives)
+    assert football.kick_result(0.0, 1.0, 30) and not football.kick_result(0.9, 1.0, 30)
+    assert not football.kick_result(0.0, 0.2, 50)
+    assert football.walk_on(gs) is not None      # not a student
+    gs.major = "Business"
+    assert football.walk_on(gs) is None and gs.football_role == "college"
+    assert football.tryout(gs) is not None
+    gs.money = 500
+    casino.place_football_bet(gs, "college", "home", 50)
+    home, away = football.play_result(gs, "college", 4, 4)
+    football.finish_game(gs, "college", home, away, played=True)
+    assert gs.fg_made == 4 and not gs.bets and sum(gs.football_record["college"]) == 1
+    assert football.tryout(gs) is None and gs.football_role == "pro"

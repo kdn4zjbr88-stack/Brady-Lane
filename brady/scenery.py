@@ -162,7 +162,7 @@ def _door_rect(b: Building):
 
 
 def window_rects(b: Building):
-    if b.key in ("ballpark", "base"):
+    if b.key in ("ballpark", "base", "bowl"):
         return []
     roof, face = _layout(b)
     door = _door_rect(b).inflate(70, 30)
@@ -250,6 +250,8 @@ def _building(s, b: Building):
         return _stadium(s, b)
     if b.key == "base":
         return _fort(s, b)
+    if b.key == "bowl":
+        return _bowl(s, b)
     r = b.rect
     soft_shadow(s, r, (12, 14), 80, 8)
     roof_r, face = _layout(b)
@@ -482,6 +484,10 @@ def _floor(s, room: Room, rng):
         for x in range(0, w, 60):
             alpha_rect(s, (255, 255, 255, 14) if (x // 60) % 2 else (0, 0, 0, 10), (x, 0, 60, h))
         noise(s, (0, 0, w, h), (80, 150, 75), 0.08, w * h // 40, rng, (0.5, 1.4))
+    elif kind == "turf":
+        s.fill((70, 140, 70))
+        for x in range(0, w, 50):
+            alpha_rect(s, (255, 255, 255, 12) if (x // 50) % 2 else (0, 0, 0, 8), (x, 0, 50, h))
     elif kind == "concrete":
         s.fill((150, 150, 140))
         noise(s, (0, 0, w, h), (150, 150, 140), 0.06, w * h // 25, rng, (0.5, 1.6))
@@ -526,6 +532,9 @@ def _pillow(s, r):
 
 def paint_furniture(s, kind, r, rng):
     r = pygame.Rect(r)
+    if kind == "gridiron":
+        paint_gridiron(s, r)
+        return
     if kind == "aisle":
         grad(s, r, (180, 30, 50), (140, 20, 40))
         for y in range(r.y, r.bottom, 14):
@@ -950,6 +959,48 @@ def paint_furniture(s, kind, r, rng):
         for i in range(2):
             pygame.draw.line(s, (90, 60, 40), (r.x + 4, r.y + 20 + i * 20), (r.right - 4, r.y + 20 + i * 20), 2)
             pygame.draw.circle(s, (220, 190, 110), (r.centerx, r.y + 12 + i * 20), 3)
+
+
+def paint_gridiron(s, r, home=(60, 110, 200), away=(200, 40, 60)):
+    r = pygame.Rect(r)
+    pygame.draw.rect(s, (80, 150, 75), r)
+    ez = r.w // 12
+    grad(s, (r.x, r.y, ez, r.h), shade(away, 1.1), shade(away, 0.8))
+    grad(s, (r.right - ez, r.y, ez, r.h), shade(home, 1.1), shade(home, 0.8))
+    for i in range(11):
+        x = r.x + ez + i * (r.w - 2 * ez) / 10
+        pygame.draw.line(s, (245, 245, 245), (x, r.y), (x, r.bottom), 3 if i % 5 == 0 else 2)
+        if 0 < i < 10:
+            t = font(14).render(str(min(i, 10 - i) * 10), True, (240, 240, 240))
+            s.blit(t, t.get_rect(center=(x, r.bottom - 20)))
+    pygame.draw.rect(s, (245, 245, 245), r, 3)
+    for gx in (r.x - 6, r.right + 6):
+        pygame.draw.line(s, (250, 220, 60), (gx, r.centery - 50), (gx, r.centery + 50), 6)
+    t = font(28).render("GENITOPIA", True, (240, 240, 240))
+    s.blit(t, t.get_rect(center=r.center))
+
+
+def _bowl(s, b: Building):
+    r = b.rect
+    soft_shadow(s, r, (14, 16), 90, 40, 3)
+    pygame.draw.rect(s, (150, 148, 145), r, border_radius=60)
+    for i, c in enumerate([(230, 80, 140), (200, 60, 120), (235, 95, 150)]):
+        inner = r.inflate(-24 - i * 30, -24 - i * 30)
+        pygame.draw.rect(s, c, inner, border_radius=50)
+        rng = random.Random(i + 40)
+        for _ in range(160):
+            side = rng.random()
+            if side < 0.5:
+                px, py = rng.randint(inner.x + 10, inner.right - 10), rng.choice((inner.y + 8, inner.bottom - 8))
+            else:
+                px, py = rng.choice((inner.x + 8, inner.right - 8)), rng.randint(inner.y + 10, inner.bottom - 10)
+            pygame.draw.circle(s, rng.choice([(240, 200, 160), (120, 80, 50), (250, 250, 250), (60, 110, 200)]), (px, py), 3)
+    paint_gridiron(s, r.inflate(-150, -150))
+    gate = pygame.Rect(r.centerx - 90, r.y - 4, 180, 50)
+    soft_shadow(s, gate, (4, 6), 70, 8, 2)
+    grad(s, gate, (230, 80, 140), (170, 50, 100), 10)
+    t = font(18).render("GENITOPIA BOWL", True, (255, 255, 255))
+    s.blit(t, t.get_rect(center=gate.center))
 
 
 def room_surface(room: Room, upgrades=()):

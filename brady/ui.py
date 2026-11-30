@@ -10,15 +10,17 @@ from typing import Callable
 
 import pygame
 
-from . import (actions, baseball, bills, casino, cycle, events, jobs, npcs, pets, relationships, scenery, shops, texting,
-               university, upgrades)
+from . import (actions, baseball, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
+               scenery, shops, texting, university, upgrades)
 from .art import draw_baby, draw_character, draw_pet, shade
 from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, GAME_LENGTH_DAYS, HAIR_COLORS,
                     ONESIE_COLORS, PIERCINGS, SWIPES_PER_DAY, TOWN_NAME, Character, GameState, Partner,
                     piercing_label)
 from .ui_games import GamesMixin
 from .ui_work import WorkMixin
-from .world import BUILDING_BY_KEY, BUILDINGS, ROOMS, TOWN_SIZE, Hotspot, town_solids
+from .ui_war import WarMixin
+from .ui_football import FootballMixin
+from .world import BUILDING_BY_KEY, BUILDINGS, FOUNTAIN, ROOMS, TOWN_SIZE, Hotspot, town_solids
 
 W, H = 1280, 720          # 16:9 widescreen (matches the browser canvas, scales to fullscreen)
 OX = (W - 1100) // 2
@@ -33,6 +35,7 @@ BAD = (232, 86, 86)
 
 STAT_COLORS = {
     "health": (232, 84, 96),
+    "hydration": (80, 200, 220),
     "hygiene": (96, 172, 232),
     "energy": (242, 202, 76),
     "fullness": (242, 146, 66),
@@ -141,7 +144,7 @@ def panel(surf, rect, alpha=215, radius=16):
     scenery.alpha_rect(surf, (22, 18, 30, alpha), rect, radius)
 
 
-class App(GamesMixin, WorkMixin):
+class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
     PHONE = pygame.Rect(W - 400, 80, 360, 600)
 
     def __init__(self, seed=None):
@@ -372,6 +375,9 @@ class App(GamesMixin, WorkMixin):
             for n in npcs.npcs_in("town", self.gs):
                 x, y = self.npc_pos(n)
                 spots.append(Hotspot(f"talk:{n.key}", pygame.Rect(x - 55, y - 50, 110, 90), n.name))
+            fx_, fy_, fr_ = FOUNTAIN
+            spots.append(Hotspot("fountain", pygame.Rect(fx_ - fr_ - 50, fy_ - fr_ - 40, 2 * fr_ + 100, 2 * fr_ + 80),
+                                 "Fountain"))
             return spots + [Hotspot(f"door:{b.key}", b.door_zone, b.name) for b in BUILDINGS]
         spots = ROOMS[self.room].spots(self.gs.upgrades)
         spots = [Hotspot(f"talk:{n.key}", pygame.Rect(n.pos[0] - 55, n.pos[1] - 50, 110, 90), n.name)
@@ -383,6 +389,9 @@ class App(GamesMixin, WorkMixin):
             spots = [Hotspot(f"goer:{i}", pygame.Rect(g.x - 55, g.y - 55, 110, 110), g.partner.name)
                      for i, g in enumerate(self.goers)] + spots
         return spots
+
+    def uniform(self):
+        return self.gs.job if self.gs.job in ("soldier", "pilot") else ""
 
     def partner_home(self):
         """Is your live-in partner at home right now (and not already waiting in bed)?"""
@@ -645,6 +654,43 @@ class App(GamesMixin, WorkMixin):
         note = "" if relationships.can_ask(gs, who) else " (You're already seeing someone. Careful...)"
         self.popup = Popup("Afterglow", opts, text=f"{who.name} is lying next to you, smiling at the ceiling.{note}")
 
+    def football_popup(self, key, spot):
+        gs = self.gs
+        live = football.game_on(gs)
+        if key == "fb_stands":
+            opts = []
+            if live:
+                t = football.TEAMS[live]
+                opts.append(Option(f"Watch {t['short']} vs {football.opponent(gs, live)}", f"${football.TICKET} · live now",
+                                   lambda: self.watch_football(live)))
+            for lg, t in football.TEAMS.items():
+                last = gs.football_last.get(lg, "no games yet")
+                opts.append(Option(t["name"], f"{t['day']}s · {football.record(gs, lg)} · last: {last}", None))
+            return Popup("Genitopia Bowl stands", opts, text="Games kick off in the afternoon.")
+        if key == "fb_field":
+            opts = []
+            role = gs.football_role
+            if role and live == role and gs.football_played_day != gs.day:
+                opts.append(Option("Kick in today's game!", f"vs {football.opponent(gs, role)}",
+                                   lambda: self.start_kick(role)))
+            elif role:
+                nd = football.next_game_day(gs, role)
+                opts.append(Option("Next game", f"Day {nd}, afternoon ({football.TEAMS[role]['day']})", None))
+            opts.append(Option("Practice field goals", "Free · 4 kicks", lambda: self.start_kick(None)))
+            return Popup("Kicking tee", opts)
+        opts = [Option("Walk on to the GU Fighting Sperm", "College kicker · students only", self.do(football.walk_on)),
+                Option("Try out for the Tight Ends", f"Pro kicker · ${football.PRO_PAY}/game · made {gs.fg_made}/4 college FGs",
+                       self.do(football.tryout))]
+        return Popup("Coach Bubba", opts + self.chat_option(spot),
+                     text=f"Your role: {gs.football_role or 'fan'}")
+
+    def watch_football(self, league):
+        gs = self.gs
+        if gs.money < football.TICKET:
+            return self.show_toast(f"Tickets are ${football.TICKET}.")
+        gs.money -= football.TICKET
+        self.start_fbwatch(league)
+
     def class_popup(self, spot):
         gs = self.gs
         if not gs.major:
@@ -745,10 +791,21 @@ class App(GamesMixin, WorkMixin):
         day = baseball.next_game_day(gs)
         opp = baseball.opponent_on(day)
         picks = [("ballers", "Ballers to win"), ("opp", f"{opp} to win"), ("over", "Over 8.5 runs"), ("under", "Under 8.5 runs")]
+        fb_opts = []
+        for lg, t in football.TEAMS.items():
+            fday = football.next_game_day(gs, lg)
+            fb_opts.append(Option(f"{t['short']} to win (day {fday})", "pays 1.9x",
+                                  lambda lg=lg, t=t: self.fb_bet_amounts(lg, "home", t["name"])))
         mine = [f"${b.amount} {b.kind} (day {b.game_day})" for b in gs.bets]
         return Popup(f"Sportsbook · next game day {day}", [
             Option(label, f"pays {odds[k]}x your bet", lambda k=k, label=label: self.bet_amounts(k, label))
-            for k, label in picks], text="Your open bets: " + (", ".join(mine) if mine else "none"))
+            for k, label in picks] + fb_opts, text="Your open bets: " + (", ".join(mine) if mine else "none"))
+
+    def fb_bet_amounts(self, league, kind, label):
+        spot = self.current_spot()
+        self.popup = Popup(f"Bet on: {label}", [
+            Option(f"${a}", "", self.close_after(self.do(casino.place_football_bet, league, kind, a)))
+            for a in casino.SPORTS_AMOUNTS], anchor=spot.zone if spot else None)
 
     def bet_amounts(self, kind, label):
         spot = self.current_spot()
@@ -820,7 +877,8 @@ class App(GamesMixin, WorkMixin):
                                  *self.job_options("club"), *self.chat_option(spot)])
         if key == "eat":
             opts = [Option("Burger meal", f"${A.MEAL_PRICE} · +45 fullness · junk food", self.do(A.eat)),
-                    Option("Garden salad", f"${A.SALAD_PRICE} · +30 fullness · healthy", self.do(A.salad))]
+                    Option("Garden salad", f"${A.SALAD_PRICE} · +30 fullness · healthy", self.do(A.salad)),
+                    Option("Soda", "$3 · +Hydration", self.do(A.soda))]
             if gs.craving:
                 who = "you" if gs.is_carrier else gs.conception.partner if gs.conception else "you"
                 opts.insert(0, Option(f"Craving: {gs.craving}", f"${A.MEAL_PRICE} · for {who}",
@@ -843,8 +901,23 @@ class App(GamesMixin, WorkMixin):
                                 self.do(A.buy_supplies)),
                          Option("Painkillers x3", f"${A.PAINKILLER_PRICE} · for cramps", self.do(A.buy_painkillers))]
             return Popup("Pharmacy", opts + self.job_options("pharmacy") + self.chat_option(spot))
+        if key == "sink":
+            return Popup("Bathroom sink", [Option("Drink water", "Free · +Hydration", self.do(A.drink_water))])
+        if key == "fountain":
+            return Popup("Genitopia Square fountain", [Option("Drink from the fountain", "Free · +Hydration",
+                                                              self.do(A.fountain_drink))])
+        if key in ("fb_stands", "fb_field", "fb_sideline"):
+            return self.football_popup(key, spot)
         if key == "recruit":
-            return Popup("Fort Genitopia recruiting", self.job_options("base") + self.chat_option(spot))
+            orders = gs.deploy_orders_day > 0
+            opts = self.job_options("base")
+            if military.in_military(gs):
+                opts.insert(0, Option("REPORT FOR DEPLOYMENT" if orders else "Volunteer for deployment",
+                                      "3 combat missions · $300 + medals" if not orders else "Your unit ships out now",
+                                      self.start_deployment))
+            medals = sorted(set(gs.medals))
+            return Popup("Fort Genitopia recruiting", opts + self.chat_option(spot),
+                         text=("Medals: " + ", ".join(medals)) if medals else "")
         if key == "range":
             if gs.job == "soldier":
                 return Popup("Shooting range", self.job_options("base")[:1])
@@ -953,6 +1026,7 @@ class App(GamesMixin, WorkMixin):
                 g.eat_junk(5)
                 g.say("A ballpark hot dog. Mustard everywhere. Perfect.")
             return Popup("Concessions", [Option("Hot dog", "$6 · +30 fullness", self.do(hotdog)),
+                                         Option("Soda", "$3 · +Hydration", self.do(A.soda)),
                                          *self.job_options("ballpark")])
         if key.startswith("goer:"):
             p = self.goers[int(key[5:])].partner
@@ -1089,7 +1163,7 @@ class App(GamesMixin, WorkMixin):
 
         person(gs.character, self.me.x, self.me.y, self.me.frame, mood=gs.mood, energy=gs.energy,
                hygiene=gs.hygiene, infected=gs.infection is not None, piercings=gs.piercings, belly=gs.belly_stage,
-               fat=gs.fat_level, muscle=gs.muscle_level)
+               fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals)
         b = gs.baby
         if b and not gs.baby_needs_setup:
             if not b.in_crib:
@@ -1184,13 +1258,13 @@ class App(GamesMixin, WorkMixin):
             where += " · raining"
         s.blit(F(13, False).render(where, True, MUTED), (22, 40))
         for i, stat in enumerate(STAT_COLORS):
-            x = 252 + i * 110
+            x = 245 + i * 104
             val = getattr(gs, stat)
             s.blit(F(12, False).render(stat.capitalize(), True, MUTED), (x, 16))
-            scenery.alpha_rect(s, (255, 255, 255, 25), (x, 34, 98, 12), 6)
+            scenery.alpha_rect(s, (255, 255, 255, 25), (x, 34, 94, 12), 6)
             col = STAT_COLORS[stat] if val > 25 else BAD
             if val > 1:
-                scenery.grad(s, (x, 34, max(12, int(98 * val / 100)), 12), shade(col, 1.15), shade(col, 0.85), 6)
+                scenery.grad(s, (x, 34, max(12, int(94 * val / 100)), 12), shade(col, 1.15), shade(col, 0.85), 6)
         info = F(16).render(f"${gs.money}  ·  Condoms {gs.condoms}  ·  Charm {gs.charm}", True, GOOD)
         s.blit(info, info.get_rect(topright=(W - 22, 16)))
         hint = "P phone · B family · 1-9 choose · F11 fullscreen" if (gs.baby or gs.pets) else "P phone · 1-9 / E choose · F11 fullscreen"
@@ -1734,20 +1808,20 @@ class App(GamesMixin, WorkMixin):
     def draw_over(self, mouse):
         gs = self.gs
         self.backdrop()
-        t = F(52).render("Game over", True, ACCENT)
+        t = F(52).render("You died" if gs.dead else "Game over", True, BAD if gs.dead else ACCENT)
         self.screen.blit(t, t.get_rect(center=(W // 2, 70)))
         r = F(20, False).render(gs.end_reason, True, TEXT)
         self.screen.blit(r, r.get_rect(center=(W // 2, 118)))
         draw_character(self.screen, gs.character, (W // 2 - (40 if gs.baby else 0), 420), 0.8, gs.mood, gs.energy,
                        gs.hygiene, gs.infection is not None, self.ticks, gs.piercings, gs.belly_stage,
-                       fat=gs.fat_level, muscle=gs.muscle_level)
+                       fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals)
         if gs.baby:
             draw_baby(self.screen, gs.baby, (W // 2 + 90, 420), 1.0, self.ticks)
         lines = [
             f"Days lived: {min(gs.day, GAME_LENGTH_DAYS)}",
             f"Hookups: {gs.total_hookups}  (with condom: {gs.protected_hookups})",
             f"Infections caught: {gs.infections_caught}   Piercings: {len(gs.piercings)}",
-            f"Baby: {gs.baby.name}" if gs.baby else "No kids (yet)",
+            (f"Baby: {gs.baby.name}" if gs.baby else "No kids (yet)") + (f"   Medals: {len(gs.medals)}" if gs.medals else ""),
             f"SCORE: {gs.score()}",
         ]
         for i, line in enumerate(lines):
@@ -1804,7 +1878,7 @@ class App(GamesMixin, WorkMixin):
             self.update_batting()
         elif self.scene == "watch":
             self.update_watch()
-        elif self.scene in ("kitchen", "range", "flight"):
+        elif self.scene in ("kitchen", "range", "flight", "combat", "dogfight", "fbwatch", "kick"):
             getattr(self, f"update_{self.scene}")()
         self.screen.fill(BG)
         getattr(self, f"draw_{self.scene}")(mouse)

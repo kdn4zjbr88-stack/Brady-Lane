@@ -172,6 +172,7 @@ class Bet:
     payout_x: float    # total returned on a win, as a multiple of the stake
     game_day: int
     line: float = 8.5
+    sport: str = "baseball"   # baseball / college / pro
 
 
 SPORTS_AMOUNTS = (10, 25, 50, 100)
@@ -203,7 +204,7 @@ def place_bet(gs, kind: str, amount: int) -> str | None:
 def settle_bets(gs, ballers: int, them: int) -> None:
     keep = []
     for b in gs.bets:
-        if b.game_day != gs.day:
+        if b.game_day != gs.day or b.sport != "baseball":
             keep.append(b)
             continue
         total = ballers + them
@@ -219,4 +220,35 @@ def settle_bets(gs, ballers: int, them: int) -> None:
             gs.casino_net -= b.amount
             gs.adjust(mood=-5)
             gs.say(f"Your ${b.amount} sports bet lost. The house always wins... usually.")
+    gs.bets = keep
+
+
+def place_football_bet(gs, league: str, kind: str, amount: int) -> str | None:
+    """kind: 'home' (Genitopia's team) or 'away'."""
+    from .football import TEAMS, next_game_day, opponent
+    if gs.money < amount:
+        return f"You need ${amount} for that bet."
+    day = next_game_day(gs, league)
+    gs.money -= amount
+    gs.bets.append(Bet(kind, amount, 1.9, day, sport=league))
+    who = TEAMS[league]["name"] if kind == "home" else opponent(gs, league)
+    gs.say(f"Sportsbook: ${amount} on {who} (day {day}). Pays ${int(amount * 1.9)} if they win.")
+    return None
+
+
+def settle_football_bets(gs, league: str, home: int, away: int) -> None:
+    keep = []
+    for b in gs.bets:
+        if b.sport != league or b.game_day != gs.day:
+            keep.append(b)
+            continue
+        won = (home > away) if b.kind == "home" else (away > home)
+        if won:
+            pay = int(b.amount * b.payout_x)
+            gs.money += pay
+            gs.casino_net += pay - b.amount
+            gs.say(f"Your football bet hit! +${pay}.")
+        else:
+            gs.casino_net -= b.amount
+            gs.say(f"Your ${b.amount} football bet lost.")
     gs.bets = keep

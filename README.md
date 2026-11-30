@@ -26,7 +26,7 @@ python main.py
 | E / Enter / Space | Pick the first available choice |
 | P / Tab | Open the phone (Spark dating app) |
 | B | Family menu: feed/cuddle the baby, feed/play with pets |
-| SPACE | Swing the bat (at the stadium) |
+| SPACE | Swing the bat, kick, fire (in mini-games) |
 | Esc | Close phone or pop-up |
 | F11 | Fullscreen (desktop version; the browser version fills the window automatically) |
 
@@ -47,6 +47,7 @@ Walk up to a door, furniture, a resident or an event and choices pop up.
 | Screw & Nail | Home upgrades (Mandy) |
 | Genitopia University | Enroll in Business, Nursing or Aviation; classes with pop quizzes; graduate into better jobs (Professor Fallopia) |
 | Fort Genitopia | Military base: soldier and pilot jobs, shooting range, flight simulator (Sgt. Stiff, Captain Ace) |
+| Genitopia Bowl | Football: the college GU Fighting Sperm (Saturdays) and the pro Genitopia Tight Ends (Sundays). Watch live, kick field goals, walk on / try out (Coach Bubba) |
 | Big Balls Casino | Afternoon to night: slots, blackjack with Lucky, roulette and a sportsbook. Job: card dealer |
 | Apartments | Your date's bedroom, unlocked when someone is expecting you |
 | Rock Solid Jewelers | Engagement rings and necklaces (Goldie) |
@@ -92,6 +93,22 @@ Some jobs are played, not just clicked. Your performance changes your pay:
 - **Air Force pilot** (needs an Aviation degree): fly the jet through gold rings and dodge storm clouds, birds and balloons.
 
 Higher-paying jobs need a degree: office manager (Business), nurse (Nursing), pilot (Aviation).
+
+## War and medals
+
+Soldiers and pilots wear their uniform (camo and helmet, or flight suit and flight helmet) with their medal ribbons on the chest. Every so often you get **deployment orders**: report to the recruiting desk at Fort Genitopia by the next day or you're discharged for going AWOL (you can also volunteer). A deployment is three combat missions against the Pubeville Raiders:
+- **Soldiers** fight on the ground: move with WASD, stay near the sandbags, aim with the mouse and click to fire.
+- **Pilots** dogfight: UP/DOWN to fly, SPACE or click to fire, and don't ram the red jets.
+
+Good performance earns the Bronze Star, Silver Star or Distinguished Flying Cross; a flawless deployment earns the Medal of Valor; every deployment pays $300 and the Deployment Ribbon. Get shot down and you're wounded (Purple Heart) or, if you weren't doing your duty or were already in bad shape, **killed in action**. Medals add charm.
+
+## Staying alive
+
+You need food, water (new Hydration bar) and sleep. Drink at your bathroom sink, the fountain in Genitopia Square, or buy a soda. Run any of them down to zero and you get urgent warnings, then you die of starvation, dehydration or exhaustion.
+
+## Football
+
+Games kick off in the afternoon at the Genitopia Bowl. Watch them live (drives, touchdowns, interceptions, a scoreboard), bet on them at the casino sportsbook, or play: GU students can walk on as the college kicker, and after 4 college field goals you can try out for the pro Tight Ends ($250 a game). Kicking: press SPACE to stop the aim arrow in the middle, then again to lock power above the line.
 
 ## Your body
 

@@ -555,6 +555,18 @@ NPCS += [
               ("What's synergy?", "\"Exactly.\"")),
         ]),
 ]
+NPCS.append(Npc("bubba", "Coach Bubba", "Football coach", Character("penis", "Coach Bubba", "Tan", "Gray", "redcap"),
+                 "bowl", (380, 740), 52, daily=[
+    L("Football is life! Everything else is just... halftime.",
+      ("Deep, coach", "\"I've been told.\""),
+      ("I like baseball better", "He stares at you for a full minute. \"Get out of my sight.\"", None, -3)),
+    L("The Sperm are {gossip_a}-approved this season. Don't ask what that means. I don't know either.",
+      ("Go Sperm!", "\"THAT'S the spirit! Swim, baby, swim!\"", None, 5),
+      ("Weird team name", "\"It's TRADITION.\"")),
+    L("I need a kicker with ice in their veins. You got ice in your veins?",
+      ("Ice cold, coach", "\"Then lace up and prove it.\"", None, 6),
+      ("Just blood, I think", "\"...Work on that.\"")),
+], sti_risk=0.06))
 NPC_BY_KEY = {n.key: n for n in NPCS}
 for _n in NPCS:
     for _i, _ln in enumerate(_n.daily):

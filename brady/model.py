@@ -158,6 +158,7 @@ class GameState:
     energy: float = 80
     fullness: float = 70
     mood: float = 60
+    hydration: float = 80
     money: int = 150
     condoms: int = 1
     formula: int = 0
@@ -201,6 +202,19 @@ class GameState:
     partner_obj: object = None                   # a Partner (Spark/club) when your sweetheart isn't a resident
     family_warnings: int = 0
     living_together: bool = False
+    dead: bool = False
+    death_cause: str = ""
+    # military
+    deploy_orders_day: int = 0                   # day orders arrived (0 = none)
+    deployments: int = 0
+    medals: list[str] = field(default_factory=list)
+    discharged: bool = False
+    # football
+    football_role: str = ""                      # "" / college / pro
+    fg_made: int = 0
+    football_played_day: int = 0
+    football_record: dict = field(default_factory=lambda: {"college": [0, 0], "pro": [0, 0]})
+    football_last: dict = field(default_factory=dict)
     fat: float = 20                              # junk food raises it; exercise lowers it
     muscle: float = 10                           # workouts and soldiering raise it
     degrees: list[str] = field(default_factory=list)
@@ -210,6 +224,8 @@ class GameState:
     texts_today: int = 0
     pending_reply: str = ""
     bets: list = field(default_factory=list)     # casino.Bet on upcoming Ballers games
+    mission_scores: list = field(default_factory=list)
+    mission_name_cache: str = ""
     casino_net: int = 0
     relationship: str = ""                       # "" / dating / engaged / married
     together_since: int = 0
@@ -297,6 +313,8 @@ class GameState:
         c = 20 + sum(PIERCINGS[p][1] for p in self.piercings) + self.mood / 5
         c += self.fitness + self.fame // 2 + charm_bonus(self)
         c += self.muscle_level * 3 - max(0, self.fat_level - 1) * 5
+        from .military import medal_charm
+        c += medal_charm(self)
         if self.wearing:
             from .shops import ACCESSORIES
             c += ACCESSORIES[self.wearing][1]
@@ -320,6 +338,14 @@ class GameState:
 
     def symptoms(self) -> list[str]:
         out = []
+        if self.fullness <= 0:
+            out.append("STARVING")
+        if self.hydration < 15:
+            out.append("DEHYDRATED" if self.hydration <= 0 else "Very thirsty")
+        if self.energy <= 0:
+            out.append("EXHAUSTED")
+        if self.deploy_orders_day and not self.game_over:
+            out.append("Deployment orders: report to Fort Genitopia!")
         if self.infection:
             out.append("Itching & burning. See a doctor!")
         if self.in_labor:
@@ -366,9 +392,21 @@ class GameState:
         tired += max(0, self.fat_level - 1)
         if self.fat_level == 3:
             self.adjust(health=-1)
-        self.adjust(fullness=-6, hygiene=-4, energy=-4 - tired)
+        self.adjust(fullness=-6, hygiene=-4, energy=-4 - tired, hydration=-5)
         if self.fullness < 15:
             self.adjust(health=-5, mood=-4)
+        # going without food, water or sleep eventually kills you
+        if self.fullness <= 0:
+            self.adjust(health=-10)
+            self._danger("starvation", "You're STARVING. Eat something now or you'll die.")
+        if self.hydration <= 0:
+            self.adjust(health=-12)
+            self._danger("dehydration", "You're severely DEHYDRATED. Drink water now!")
+        elif self.hydration < 15:
+            self.adjust(health=-3, mood=-3)
+        if self.energy <= 0:
+            self.adjust(health=-8)
+            self._danger("exhaustion", "You're collapsing from EXHAUSTION. Sleep!")
         if self.hygiene < 15:
             self.adjust(health=-2, mood=-3)
             if self.infection is None and self.rng.random() < 0.08:
@@ -439,6 +477,8 @@ class GameState:
         self.swipes_today = 0
         self.date = None  # dates don't wait overnight
         self.played_today = False
+        from .military import new_day as mil_new_day
+        mil_new_day(self)
         self.texts_today = 0
         self.muscle = clamp(self.muscle - 0.5)             # use it or lose it (slowly)
         if self.pending_reply:
@@ -503,14 +543,33 @@ class GameState:
             else:
                 self.say(f"{partner}: \"IT'S TIME!!! Meet me at the Clinic!!\"")
 
+    def _danger(self, cause: str, warning: str) -> None:
+        self.death_cause = cause
+        if not self.log or self.log[-1] != warning:
+            self.say(warning)
+
+    def die(self, cause: str) -> None:
+        self.health = 0
+        self.death_cause = cause
+        self._check_end()
+
     def _infect(self, name: str) -> None:
         self.infection = name
         self.infections_caught += 1
 
+    DEATHS = {
+        "starvation": "You starved to death. Genitopia mourns. (Eat something next time!)",
+        "dehydration": "You died of dehydration. Water is free, friend.",
+        "exhaustion": "You collapsed from exhaustion and never got up. Sleep is not optional.",
+        "killed in action": "Killed in action defending Genitopia. Your name is on the memorial in the square.",
+    }
+
     def _check_end(self) -> None:
         if self.health <= 0 and not self.game_over:
             self.game_over = True
-            self.end_reason = "Your health hit zero. Time to see a doctor in real life too!"
+            self.dead = True
+            self.end_reason = self.DEATHS.get(self.death_cause,
+                                              "Your health hit zero and you died. Look after yourself out there!")
 
     # ---- scoring -------------------------------------------------------
     def score(self) -> int:
@@ -519,4 +578,5 @@ class GameState:
         return int(days * 10 + self.mood + self.health + self.money / 5 + self.charm + baby
                    + len(self.upgrades) * 20 + self.team_wins * 10 + len(self.pets) * 15
                    + {"": 0, "dating": 40, "engaged": 80, "married": 150}[self.relationship]
-                   + self.protected_hookups * 15 - self.infections_caught * 40)
+                   + self.protected_hookups * 15 - self.infections_caught * 40
+                   + len(self.medals) * 40 + self.fg_made * 10 - (150 if self.dead else 0))

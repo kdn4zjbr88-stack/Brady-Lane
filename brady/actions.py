@@ -40,7 +40,7 @@ def eat(gs: GameState) -> str | None:
     if gs.money < MEAL_PRICE:
         return f"You need ${MEAL_PRICE} to eat."
     gs.money -= MEAL_PRICE
-    gs.adjust(fullness=45, mood=6, health=2)
+    gs.adjust(fullness=45, mood=6, health=2, hydration=10)
     gs.eat_junk(6)
     gs.say("Burger, fries, shake. Absolutely worth it.")
     gs.advance()
@@ -115,7 +115,7 @@ def drink(gs: GameState) -> str | None:
     if gs.money < DRINK_PRICE:
         return f"Drinks are ${DRINK_PRICE}."
     gs.money -= DRINK_PRICE
-    gs.adjust(mood=12, health=-2, fullness=3)
+    gs.adjust(mood=12, health=-2, fullness=3, hydration=12)
     gs.say("A strong drink. Your confidence goes up a notch.")
     return None
 
@@ -317,7 +317,7 @@ def salad(gs: GameState) -> str | None:
     if gs.money < SALAD_PRICE:
         return f"Salads are ${SALAD_PRICE}."
     gs.money -= SALAD_PRICE
-    gs.adjust(fullness=30, mood=1, health=4)
+    gs.adjust(fullness=30, mood=1, health=4, hydration=10)
     gs.fat = max(0, gs.fat - 3)
     gs.say("A big crunchy salad. Your body thanks you. Your taste buds file a complaint.")
     gs.advance()
@@ -579,4 +579,29 @@ def threesome(gs: GameState, a: Partner, b: Partner, method: str) -> str | None:
             rel.change(gs, p, 6)
     gs.date = None
     gs.advance()
+    return None
+
+
+# ---- staying hydrated --------------------------------------------------------
+def drink_water(gs: GameState) -> str | None:
+    if gs.utilities_off:
+        return "No water! Pay your power & water bill."
+    gs.adjust(hydration=45)
+    gs.say("A big glass of cold water. Refreshing.")
+    return None
+
+
+def fountain_drink(gs: GameState) -> str | None:
+    gs.adjust(hydration=35, mood=2)
+    gs.say("You slurp from the Genitopia Square fountain. Tastes like... civic pride.")
+    return None
+
+
+def soda(gs: GameState) -> str | None:
+    if gs.money < 3:
+        return "A soda is $3."
+    gs.money -= 3
+    gs.adjust(hydration=35, mood=3)
+    gs.eat_junk(1)
+    gs.say("Ice-cold soda. Sugar rush incoming.")
     return None

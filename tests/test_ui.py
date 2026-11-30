@@ -454,3 +454,96 @@ def test_partner_at_home_and_texts_app():
     app.click_phone(send.rect.center)
     assert gs.texts and gs.texts[-1][0] == "them"
     app.frame([])
+
+
+def test_deployment_flow_combat_and_dogfight():
+    from brady import jobs
+    app = new_app()
+    gs = app.gs
+    jobs.apply(gs, "soldier")
+    gs.deploy_orders_day = gs.day
+    app.warp("base")
+    stand_on(app, "recruit")
+    assert app.active_popup().options[0].label == "REPORT FOR DEPLOYMENT"
+    app.choose(0)
+    assert app.scene == "deploy"
+    app.frame([])
+    app.deploy_continue()                          # begin mission 1
+    assert app.scene == "combat"
+    app.m["next_enemy"] = 0
+    app.update_combat()
+    e = app.m["enemies"][0]
+    for _ in range(2):
+        app.m["last_shot"] = 0
+        app.fire((e["x"], e["y"] - 30))
+        for _ in range(60):
+            app.update_combat()
+    app.frame([])
+    app.m["t0"] -= 100_000
+    app.update_combat()
+    assert app.scene == "deploy" and app.dep["phase"] == "debrief"
+    app.frame([])
+    gs.degrees.append("Aviation")
+    jobs.apply(gs, "pilot")
+    app.start_mission("dogfight")
+    for _ in range(80):
+        app.update_dogfight()
+    app.frame([])
+
+
+def test_uniform_drawn_and_death_screen():
+    from brady import jobs
+    app = new_app()
+    gs = app.gs
+    jobs.apply(gs, "soldier")
+    gs.medals += ["Bronze Star", "Purple Heart"]
+    assert app.uniform() == "soldier"
+    app.frame([])
+    gs.die("killed in action")
+    app.after_action()
+    app.frame([])
+    assert app.scene == "over"
+
+
+def test_football_watch_and_kick_scenes():
+    from brady import football
+    app = new_app()
+    gs = app.gs
+    gs.day, gs.slot, gs.money = 7, 1, 100        # Sunday afternoon: the pros
+    app.warp("bowl")
+    app.frame([])
+    stand_on(app, "fb_stands")
+    app.choose(0)
+    assert app.scene == "fbwatch"
+    for _ in range(3):
+        app.update_fbwatch()
+        app.frame([])
+    app.end_fbwatch()
+    assert sum(gs.football_record["pro"]) == 1
+    stand_on(app, "fb_field")
+    labels = [o.label for o in app.active_popup().options]
+    app.choose(labels.index("Practice field goals"))
+    assert app.scene == "kick"
+    app.kick["aim"] = 0.0
+    app.kick["phase"] = "aim"
+    app.kick_press()
+    app.kick["power"] = 1.0
+    app.kick_press()
+    assert app.kick["made"] == 1
+    app.frame([])
+    app.end_kick()
+    assert app.scene == "world"
+
+
+def test_drink_water_spots():
+    app = new_app()
+    gs = app.gs
+    gs.hydration = 10
+    stand_on(app, "fountain")
+    app.choose(0)
+    assert gs.hydration > 40
+    app.warp("home")
+    gs.hydration = 10
+    stand_on(app, "sink")
+    app.choose(0)
+    assert gs.hydration > 50

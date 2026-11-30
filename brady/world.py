@@ -111,6 +111,7 @@ BUILDINGS = [
              (230, 120, 40)),
     Building("university", "Genitopia University", Rect(260, 2780, 680, 420), (175, 80, 65), (60, 110, 95), "top"),
     Building("base", "Fort Genitopia", Rect(1480, 2760, 1060, 480), (150, 140, 110), (80, 95, 60), "top"),
+    Building("bowl", "Genitopia Bowl", Rect(2860, 2760, 600, 460), (200, 195, 190), (230, 80, 140), "top"),
     Building("casino", "Big Balls Casino", Rect(1440, 1880, 380, 300), (60, 20, 40), (210, 170, 60), "top",
              (200, 30, 60)),
     Building("jeweler", "Rock Solid", Rect(2840, 380, 280, 240), (70, 68, 90), (200, 160, 60), "bottom",
@@ -131,7 +132,7 @@ TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (2480, 260), (1140, 6
          (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1640, 2380),
          (2460, 1960), (2440, 2380), (1180, 2300), (3460, 160), (2860, 690), (3440, 690), (2860, 1500),
          (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420), (120, 2800), (120, 3200), (1100, 2780),
-         (1100, 3200), (2800, 2800), (3100, 2900), (3400, 3150), (2900, 3200)]
+         (1100, 3200), (2800, 2800)]
 FOUNTAIN = (1660, 1500, 70)       # x, y, radius
 BENCHES = [(1560, 1430), (1760, 1430), (640, 922)]
 LAMPS = ([(x, 730) for x in range(160, 3500, 320)] + [(x, 910) for x in range(320, 3500, 320)]
@@ -191,6 +192,7 @@ def _home():
         _spot("gym", gym, "Home gym", 45, upgrade="gym"),
         _spot("shower", shower, "Bathroom: shower"),
         _spot("pee", toilet, "Bathroom: toilet", 40),
+        _spot("sink", Rect(860, 30, 70, 50), "Bathroom: sink", 40),
         _spot("hottub", tub, "Hot tub", 50, upgrade="hottub"),
     ])
 
@@ -341,6 +343,21 @@ def _base():
     ])
 
 
+def _bowl():
+    bench = Rect(220, 760, 320, 50)
+    return Room("bowl", "Genitopia Bowl", (1400, 900), "turf", (60, 60, 70), (700, 840), [
+        F(120, 230, 1160, 480, "gridiron", solid=False),
+        F(60, 70, 1280, 140, "bleachers"),
+        F(560, 4, 280, 56, "scoreboard", solid=False),
+        Furniture(bench, "bench"),
+        F(900, 760, 220, 50, "bench"),
+    ], [
+        Hotspot("fb_stands", Rect(380, 210, 640, 70), "Stands"),
+        Hotspot("fb_field", Rect(1100, 380, 160, 200), "Kicking tee"),
+        _spot("fb_sideline", bench, "Sideline", 55, npc="bubba"),
+    ])
+
+
 def _university():
     podium = Rect(450, 140, 100, 60)
     desks = [F(x, y, 130, 50, "desk_small") for y in (300, 400, 500) for x in (140, 320, 550, 730)]
@@ -392,7 +409,7 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym(), _casino(), _base(), _university())}
+    _chapel(), _gym(), _casino(), _base(), _university(), _bowl())}
 for _room in ROOMS.values():
     w, h = _room.size
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

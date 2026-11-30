@@ -47,6 +47,19 @@ JOBS = {
                    {"energy": -14, "mood": -2}, "Corner office", degree="Business"),
     "nurse": Job("nurse", "Nurse", "clinic", 105, (0, 1, 2), 0,
                  {"energy": -18, "hygiene": -8, "mood": 4}, "Free STI checkups", degree="Nursing"),
+    # the Navy: anyone can enlist as a sailor; officers need a college degree (any major)
+    "sailor": Job("sailor", "Sailor", "navy", 70, (0, 1), 0,
+                  {"energy": -20, "hygiene": -16, "mood": 2}, "See the world (from a boat)"),
+    "navy_pilot": Job("navy_pilot", "Navy pilot", "navy", 140, (0, 1), 0,
+                      {"energy": -16, "mood": 8}, "Fly off a carrier", degree="any", minigame="flight"),
+    "sub_captain": Job("sub_captain", "Submarine captain", "navy", 135, (0, 1), 0,
+                       {"energy": -14, "mood": 4, "hygiene": -6}, "Your own sub", degree="any"),
+    "ship_captain": Job("ship_captain", "Warship captain", "navy", 135, (0, 1), 0,
+                        {"energy": -14, "mood": 5}, "Command a destroyer", degree="any"),
+    "cashier": Job("cashier", "Grocery cashier", "grocery", 45, (0, 1, 2), 0,
+                   {"energy": -12, "mood": -2}, "Take home a free meal kit"),
+    "salesman": Job("salesman", "Car salesperson", "dealer", 60, (0, 1), 40,
+                    {"energy": -12, "mood": -1}, "Big commission when you close a sale"),
 }
 RAISE_EVERY = 6
 RAISE = 10
@@ -62,7 +75,9 @@ def apply(gs, key: str) -> str | None:
     job = JOBS[key]
     if gs.job == key:
         return "You already work here."
-    if job.degree and job.degree not in gs.degrees:
+    if job.degree == "any" and not gs.degrees:
+        return "Navy officers need a college degree (any major) from Genitopia University. Or enlist as a sailor!"
+    if job.degree and job.degree != "any" and job.degree not in gs.degrees:
         return f"You need a {job.degree} degree from Genitopia University for this job."
     if gs.charm < job.min_charm:
         return f"\"We'll call you.\" (Needs charm {job.min_charm}, you have {gs.charm}. Shower? Piercing?)"
@@ -124,6 +139,18 @@ def work(gs, performance: float | None = None) -> str | None:
     elif job.key == "broker":
         from .stocks import give_tip
         extra = " " + give_tip(gs)
+    elif job.key == "cashier":
+        gs.pantry["kit"] = gs.pantry.get("kit", 0) + 1
+        extra = " +1 free meal kit."
+    elif job.key == "salesman":
+        if gs.rng.random() < 0.3:
+            com = gs.rng.choice([120, 180, 250, 400])
+            pay += com
+            extra = f" You sold a car! +${com} commission."
+        else:
+            extra = " Lots of tire-kickers today."
+    elif job.key in ("sailor", "sub_captain", "ship_captain"):
+        gs.muscle = min(100, gs.muscle + 2)
     elif job.key == "nurse" and gs.infection:
         gs.say(f"Dr. Ova spots your {gs.infection.lower()} on shift and treats it for free.")
         gs.infection = None
@@ -135,7 +162,8 @@ def work(gs, performance: float | None = None) -> str | None:
     gs.money += pay
     gs.adjust(**job.effects)
     gs.shifts += 1
-    if job.key in ("soldier", "pilot"):
+    from .military import MILITARY_JOBS
+    if job.key in MILITARY_JOBS:
         from .military import add_service
         add_service(gs, 1 + (1 if performance is not None and performance > 0.8 else 0))
     gs.say(f"Worked a shift as {job.title.lower()}: +${pay}{extra}")

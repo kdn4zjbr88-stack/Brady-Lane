@@ -87,12 +87,22 @@ def _spot(key, rect, title, pad=55, npc="", upgrade=""):
 
 
 # ---- town -------------------------------------------------------------------
-TOWN_SIZE = (3500, 3300)
-ROADS = [Rect(0, 760, 3500, 120), Rect(0, 1640, 3500, 120), Rect(0, 2540, 3500, 120),
-         Rect(1240, 0, 120, 3300), Rect(2640, 0, 120, 3300)]
+TOWN_SIZE = (3500, 4100)
+ROADS = [Rect(0, 760, 3500, 120), Rect(0, 1640, 3500, 120), Rect(0, 2540, 3500, 120), Rect(0, 3380, 3500, 120),
+         Rect(1240, 0, 120, 3500), Rect(2640, 0, 120, 3500)]
 SIDEWALKS = [Rect(0, 732, 3500, 28), Rect(0, 880, 3500, 28), Rect(0, 1612, 3500, 28), Rect(0, 1760, 3500, 28),
-             Rect(0, 2512, 3500, 28), Rect(0, 2660, 3500, 28),
-             Rect(1212, 0, 28, 3300), Rect(1360, 0, 28, 3300), Rect(2612, 0, 28, 3300), Rect(2760, 0, 28, 3300)]
+             Rect(0, 2512, 3500, 28), Rect(0, 2660, 3500, 28), Rect(0, 3352, 3500, 28), Rect(0, 3500, 3500, 28),
+             Rect(1212, 0, 28, 3528), Rect(1360, 0, 28, 3528), Rect(2612, 0, 28, 3528), Rect(2760, 0, 28, 3528)]
+# the waterfront: Genitopia Bay along the south edge, with a fishing pier sticking out into it
+BEACH = Rect(0, 3870, 3500, 40)
+WATER = Rect(0, 3900, 3500, 200)
+PIER = Rect(1600, 3830, 90, 250)
+BAIT_SHACK = Rect(1730, 3700, 130, 90)
+CAR_LOT = Rect(1230, 3600, 160, 250)
+# (x, y, name): where the city bus picks you up
+BUS_STOPS = [(520, 745, "Home Sweet Home"), (1830, 745, "Office & Pharmacy"), (2820, 745, "East End Shops"),
+             (1910, 895, "Clinic & Apartments"), (1450, 1626, "Genitopia Square"), (1200, 1775, "Stadium & Casino"),
+             (1420, 2675, "University & Fort"), (1420, 3515, "Waterfront & Pier"), (2950, 3515, "Port Genitopia")]
 
 BUILDINGS = [
     Building("home", "Home", Rect(200, 300, 360, 320), (200, 170, 140), (120, 70, 60), "bottom"),
@@ -125,19 +135,26 @@ BUILDINGS = [
              (230, 80, 140)),
     Building("chapel", "Genitopia Chapel", Rect(2840, 1880, 320, 380), (248, 246, 240), (120, 90, 160), "top"),
     Building("gym", "Pump House Gym", Rect(3200, 1880, 260, 300), (85, 85, 95), (210, 60, 50), "top"),
+    Building("grocery", "Meat & Two Veg", Rect(160, 3612, 440, 250), (235, 240, 225), (70, 150, 70), "top",
+             (80, 170, 80)),
+    Building("dealer", "Stiff Ride Motors", Rect(700, 3612, 460, 250), (210, 215, 225), (200, 40, 50), "top",
+             (210, 40, 50)),
+    Building("navy", "Port Genitopia", Rect(2000, 3612, 1000, 270), (175, 182, 192), (40, 60, 110), "top"),
 ]
 BUILDING_BY_KEY = {b.key: b for b in BUILDINGS}
 
 TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (2480, 260), (1140, 620), (2480, 640),
          (120, 1500), (700, 1460), (1150, 1120), (1420, 1560), (1920, 1580), (2520, 1580),
          (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1640, 2380),
-         (2460, 1960), (2440, 2380), (1180, 2300), (3460, 160), (2860, 690), (3440, 690), (2860, 1500),
+         (2460, 1960), (2440, 2380), (1180, 2300), (3460, 160), (100, 3640), (640, 3800), (3100, 3650), (3300, 3760),
+         (3450, 3620), (1980, 3560), (100, 3200), (2860, 690), (3440, 690), (2860, 1500),
          (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420), (120, 2800), (120, 3200), (2800, 2800)]
 FOUNTAIN = (1660, 1500, 70)       # x, y, radius
 BENCHES = [(1560, 1430), (1760, 1430), (640, 922)]
 LAMPS = ([(x, 730) for x in range(160, 3500, 320)] + [(x, 910) for x in range(320, 3500, 320)]
          + [(x, 1610) for x in range(160, 3500, 320)] + [(x, 1790) for x in range(320, 3500, 320)]
-         + [(x, 2510) for x in range(160, 3500, 320)] + [(x, 2690) for x in range(320, 3500, 320)])
+         + [(x, 2510) for x in range(160, 3500, 320)] + [(x, 2690) for x in range(320, 3500, 320)]
+         + [(x, 3350) for x in range(160, 3500, 320)] + [(x, 3530) for x in range(480, 3500, 640)])
 FLOWERBEDS = [Rect(220, 630, 90, 22), Rect(450, 630, 90, 22), Rect(2040, 630, 80, 22),
               Rect(2220, 630, 80, 22), Rect(1520, 972, 90, 22), Rect(1730, 972, 90, 22),
               Rect(1900, 1852, 90, 22), Rect(2150, 1852, 90, 22), Rect(2860, 630, 80, 22),
@@ -151,6 +168,8 @@ def town_solids() -> list[Rect]:
     fx, fy, fr = FOUNTAIN
     solids.append(Rect(fx - fr, fy - fr * 0.6, fr * 2, fr * 1.2))
     solids.append(Rect(WELCOME_SIGN.x, WELCOME_SIGN.bottom - 12, WELCOME_SIGN.w, 12))
+    solids += [Rect(0, WATER.y, PIER.x, WATER.h), Rect(PIER.right, WATER.y, WATER.right - PIER.right, WATER.h)]
+    solids.append(BAIT_SHACK)
     return solids
 
 
@@ -411,6 +430,53 @@ def _gym():
     ], [_spot("workout", rack, "Weights", 55), _spot("workout2", Rect(600, 120, 220, 130), "Weights", 55)])
 
 
+def _grocery():
+    till = Rect(320, 150, 260, 56)
+    aisles = [F(x, 300, 60, 200, "produce" if i == 0 else "grocery_shelf") for i, x in enumerate((90, 260, 590, 760))]
+    return Room("grocery", "Meat & Two Veg Market", (900, 620), "tile", (225, 238, 220), (450, 560), [
+        Furniture(till, "checkout", occlude=True),
+        F(40, 20, 240, 60, "freezer", solid=False),
+        F(620, 20, 240, 60, "fishcounter", solid=False),
+        *aisles,
+    ], [_spot("grocery", till, "Meat & Two Veg", 60, npc="mabel"),
+        _spot("fishmonger", Rect(620, 60, 240, 30), "Fish counter", 45)])
+
+
+def _dealer():
+    desk = Rect(560, 150, 220, 64)
+    cars = [F(80, 120, 300, 130, "showcar_beater"), F(80, 330, 300, 130, "showcar_sedan"),
+            F(500, 300, 300, 130, "showcar_pickup"), F(820, 300, 300, 130, "showcar_sports")]
+    return Room("dealer", "Stiff Ride Motors", (1200, 700), "tile", (215, 220, 230), (600, 640), [
+        Furniture(desk, "desk", occlude=True),
+        *cars,
+        F(860, 40, 260, 60, "carbanner", solid=False),
+        F(60, 600, 44, 44, "plant"),
+        F(1100, 600, 44, 44, "plant"),
+    ], [_spot("dealer", desk, "Sales desk", 60, npc="rick"),
+        *[_spot(f"showcar:{k}", f.rect, title, 30) for k, f, title in
+          zip(("beater", "sedan", "pickup", "sports"), cars, ("Rusty Rod", "Glide", "Big Johnson", "Stallion GT"))]])
+
+
+def _navy():
+    desk, helm, scope, jet = Rect(120, 150, 260, 70), Rect(560, 140, 140, 120), Rect(860, 140, 90, 120), \
+        Rect(820, 470, 420, 260)
+    return Room("navy", "Port Genitopia Naval Station", (1300, 800), "deck", (90, 100, 120), (650, 740), [
+        Furniture(desk, "navydesk", occlude=True),
+        Furniture(helm, "helm"),
+        Furniture(scope, "periscope"),
+        Furniture(jet, "navyjet"),
+        F(120, 560, 170, 120, "crates"),
+        F(400, 620, 90, 90, "anchor"),
+        F(1150, 120, 70, 70, "lifering", solid=False),
+        F(60, 70, 20, 120, "flagpole", solid=False),
+    ], [
+        _spot("navy_recruit", desk, "Navy recruiting office", 55, npc="chief"),
+        _spot("helm", helm, "Ship's helm", 50, npc="admiral"),
+        _spot("periscope", scope, "Submarine periscope", 50),
+        _spot("navyjet", jet, "Carrier jet", 45),
+    ])
+
+
 ROOMS = {r.key: r for r in (
     _home(), _club(), _diner(), _office(), _pharmacy(), _clinic(), _studio(), _apartment(), _ballpark(), _hardware(),
     _shop("jeweler", "Rock Solid Jewelers", "tile", (40, 40, 52), "counter_glass", "Rock Solid Jewelers", "goldie",
@@ -421,7 +487,7 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange())}
+    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy())}
 for _room in ROOMS.values():
     w, h = _room.size
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

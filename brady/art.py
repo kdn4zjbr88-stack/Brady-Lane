@@ -218,6 +218,19 @@ def _accessory(pen, kind, top, hair, fx=0, fy=0, neck=0):
         pen.rrect((40, 60, 80), 0, top + 8, 86, 14, 6)
         pen.alpha_ellipse((255, 255, 255, 80), -16, top + 5, 26, 5)
         pen.rrect((200, 40, 50), 0, top - 22, 10, 24, 3)
+    elif kind == "navyhelmet":
+        pen.blob((210, 200, 90), 0, top - 2, 104, 60, steps=10, light=1.15)
+        pen.rrect((40, 60, 80), 0, top + 8, 86, 14, 6)
+        pen.alpha_ellipse((255, 255, 255, 80), -16, top + 5, 26, 5)
+        pen.rrect((40, 50, 110), 0, top - 22, 10, 24, 3)
+    elif kind == "sailorcap":
+        pen.blob((250, 250, 252), 0, top - 6, 90, 34, steps=8, dark=0.85, light=1.05)
+        pen.ellipse((235, 236, 240), 0, top + 6, 100, 14)
+    elif kind == "officercap":
+        pen.ellipse((250, 250, 252), 0, top - 10, 116, 34)
+        pen.rrect((25, 30, 50), 0, top + 4, 82, 14, 4)
+        pen.ellipse((20, 22, 30), 6, top + 14, 74, 12)
+        pen.blob((235, 195, 80), 0, top - 2, 18, 14, steps=4, light=1.4)
     elif kind == "raider":
         pen.blob((170, 40, 45), 0, top - 2, 104, 58, steps=10, light=1.2)
         pen.ellipse((120, 25, 30), 0, top + 20, 116, 14)
@@ -285,6 +298,8 @@ def _veins(pen, skin, x0, y_top, y_bot, half_w, muscle):
 
 CAMO = [(95, 110, 65), (70, 82, 48), (130, 120, 80), (50, 60, 38)]
 FLIGHT = (95, 110, 80)
+NAVY_BLUE = (30, 40, 80)
+NAVY_FLIGHT = (60, 80, 120)
 
 
 def _insignia(pen, ins, x, y):
@@ -301,6 +316,12 @@ def _insignia(pen, ins, x, y):
     elif kind == "leaf":
         for i in range(n):
             pen.blob(gold if i == 0 else silver, x - 3 + i * 9, y + 4, 9, 12, steps=3)
+    elif kind == "anchor":
+        pen.stroke(gold, [(x, y - 2), (x, y + 12)], 2.2)
+        pen.stroke(gold, [(x - 6, y + 8), (x - 4, y + 12), (x, y + 13), (x + 4, y + 12), (x + 6, y + 8)], 2.0)
+        pen.stroke(gold, [(x - 4, y + 2), (x + 4, y + 2)], 2.0)
+        for i in range(n - 1):                     # stars above for the senior rates
+            pen.circle(silver, x - (n - 2) * 3 + i * 6, y - 6, 2.2)
     elif kind == "eagle":
         pen.poly(silver, [(x - 9, y), (x, y + 8), (x + 9, y), (x + 4, y + 12), (x - 4, y + 12)])
     else:  # stars
@@ -321,10 +342,27 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
         for _ in range(26):
             pen.ellipse(rng.choice(CAMO[1:]), x + rng.uniform(-half_w, half_w), rng.uniform(y_top, y_bot),
                         rng.uniform(10, 22), rng.uniform(6, 12))
+    elif kind == "sailor":                      # dress whites with the blue square collar
+        mid = (y_top + y_bot) / 2
+        pen.rrect((245, 246, 250), x, mid, half_w * 2, y_bot - y_top, 6)
+        pen.poly(NAVY_BLUE, [(x - half_w, y_top), (x + half_w, y_top), (x + half_w * 0.5, y_top + 14),
+                             (x, y_top + 24), (x - half_w * 0.5, y_top + 14)])
+        pen.stroke((245, 246, 250), [(x - half_w * 0.8, y_top + 3), (x, y_top + 19), (x + half_w * 0.8, y_top + 3)], 1.6)
+        pen.blob((30, 30, 40), x, y_top + 24, 12, 10, steps=4)                                 # neckerchief knot
+    elif kind == "navy":                        # officer's dress blues, gold buttons
+        mid = (y_top + y_bot) / 2
+        pen.rrect(NAVY_BLUE, x, mid, half_w * 2, y_bot - y_top, 6)
+        pen.poly((245, 246, 250), [(x - 10, y_top), (x + 10, y_top), (x, y_top + 16)])
+        for i in range(3):
+            for side in (-1, 1):
+                pen.circle((235, 195, 80), x + side * 8, y_top + 12 + i * 9, 2.2)
+        for side in (-1, 1):                    # gold stripes at the hem
+            pen.rrect((230, 190, 70), x + side * half_w * 0.6, y_bot - 9, half_w * 0.5, 2.5, 1)
     else:
-        pen.rrect(FLIGHT, x, (y_top + y_bot) / 2, half_w * 2, y_bot - y_top, 6)
-        pen.rrect(shade(FLIGHT, 0.75), x + 4, (y_top + y_bot) / 2, 3, y_bot - y_top, 1)        # zipper
-        pen.rrect((230, 120, 40), x - half_w * 0.55, y_top + 10, 14, 10, 3)                    # patch
+        suit = NAVY_FLIGHT if kind == "navypilot" else FLIGHT
+        pen.rrect(suit, x, (y_top + y_bot) / 2, half_w * 2, y_bot - y_top, 6)
+        pen.rrect(shade(suit, 0.75), x + 4, (y_top + y_bot) / 2, 3, y_bot - y_top, 1)          # zipper
+        pen.rrect((230, 120, 40) if kind != "navypilot" else (230, 190, 70), x - half_w * 0.55, y_top + 10, 14, 10, 3)
     pen.alpha_ellipse((0, 0, 0, 40), x, y_bot - 2, half_w * 2, 8)
     pen.alpha_ellipse((255, 255, 255, 30), x - half_w * 0.4, y_top + 6, half_w * 0.6, 6)
     pen.s.set_clip(None)
@@ -343,7 +381,8 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
         _insignia(pen, rank, x - half_w * 0.55, y_top + 6)
 
 
-UNIFORM_HATS = {"soldier": "army", "pilot": "pilothelmet"}
+UNIFORM_HATS = {"soldier": "army", "pilot": "pilothelmet", "navypilot": "navyhelmet", "sailor": "sailorcap",
+                "navy": "officercap"}
 
 
 def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, fat=0, muscle=0,

@@ -249,6 +249,15 @@ class GameState:
     events: list = field(default_factory=list)   # active TownEvents (see events.py)
     raining: bool = False
     talks: dict = field(default_factory=dict)    # npc key -> times talked
+    # getting around, groceries and fishing
+    car: str = ""                                # transport.CARS key you own ("" = none)
+    car_trips: int = 0
+    bus_rides: int = 0
+    pantry: dict = field(default_factory=dict)   # grocery item -> portions
+    fish: list = field(default_factory=list)     # [species, pounds, day caught] in your cooler
+    has_rod: bool = False
+    bait: int = 0
+    fish_caught: int = 0
 
     log: list[str] = field(default_factory=list)
     total_hookups: int = 0
@@ -327,6 +336,9 @@ class GameState:
         c += self.muscle_level * 3 - max(0, self.fat_level - 1) * 5
         from .military import medal_charm
         c += medal_charm(self)
+        if self.car:
+            from .transport import CARS
+            c += CARS[self.car].charm
         if self.wearing:
             from .shops import ACCESSORIES
             c += ACCESSORIES[self.wearing][1]
@@ -377,6 +389,9 @@ class GameState:
             out.append("Power & water off")
         if self.phone_off:
             out.append("Phone cut off")
+        from .transport import insurance_lapsed
+        if self.car and insurance_lapsed(self):
+            out.append("Car insurance lapsed: can't drive")
         if self.baby and self.baby.crying:
             out.append(f"{self.baby.name} is crying!")
         return out
@@ -505,6 +520,8 @@ class GameState:
         bills.new_day(self)
         from .relationships import new_day as rel_new_day
         rel_new_day(self)
+        from .food import new_day as food_new_day
+        food_new_day(self)
         self._pregnancy_day()
         self._check_end()
         if not self.game_over and self.day > GAME_LENGTH_DAYS:
@@ -594,7 +611,8 @@ class GameState:
                    + {"": 0, "dating": 40, "engaged": 80, "married": 150}[self.relationship]
                    + self.protected_hookups * 15 - self.infections_caught * 40
                    + len(self.medals) * 40 + self.fg_made * 10 - (150 if self.dead else 0)
-                   + self.portfolio_value() / 10 + sum(self.ranks.values()) * 25)
+                   + self.portfolio_value() / 10 + sum(self.ranks.values()) * 25 + self.fish_caught * 5
+                   + (60 if self.car else 0))
 
     def portfolio_value(self) -> float:
         return sum(self.prices.get(sym, 0) * n for sym, n in self.portfolio.items())

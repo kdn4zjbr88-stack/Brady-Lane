@@ -9,6 +9,21 @@ SOLDIER_MISSIONS = ["Hold the bridge at Shaft Falls", "Clear the Pubeville outpo
                     "Defend the Genitopia border", "Capture the Raiders' flag"]
 PILOT_MISSIONS = ["Air superiority over Labia Lakes", "Intercept the Raider bombers", "Escort the supply convoy",
                   "Dogfight over Scrotum City", "Shoot down the Raider ace"]
+NAVY_PILOT_MISSIONS = ["Launch from the USS Big Johnson", "Defend the carrier group", "Strike the Raider fleet",
+                       "Sink the Raider gunboats from the air", "Sweep the skies over Genitopia Bay"]
+SUB_MISSIONS = ["Silent patrol under the Pubeville Strait", "Torpedo the Raider supply ships",
+                "Hunt the Raider sub 'Black Snake'", "Break the blockade of Genitopia Bay", "Sink the Raider flagship"]
+SHIP_MISSIONS = ["Escort the merchant convoy", "Duel the Raider gunboats", "Shell the Raider island fortress",
+                 "Hold the line at Nipple Point", "Battle for Genitopia Bay"]
+
+ARMY_JOBS = ("soldier", "pilot")
+NAVY_JOBS = ("sailor", "navy_pilot", "sub_captain", "ship_captain")
+MILITARY_JOBS = ARMY_JOBS + NAVY_JOBS
+DEPLOY_PAY = {"soldier": 300, "pilot": 300, "sailor": 300, "navy_pilot": 450, "sub_captain": 450,
+              "ship_captain": 450}
+# which combat mini-game each job plays when deployed
+MISSION_KIND = {"soldier": "combat", "pilot": "dogfight", "navy_pilot": "carrier", "sub_captain": "submarine",
+                "ship_captain": "naval", "sailor": "naval"}
 
 MEDALS = {  # name: (ribbon colors, charm bonus)
     "Deployment Ribbon": ([(60, 110, 60), (230, 200, 70), (60, 110, 60)], 2),
@@ -17,16 +32,38 @@ MEDALS = {  # name: (ribbon colors, charm bonus)
     "Distinguished Flying Cross": ([(40, 60, 150), (240, 240, 240), (200, 40, 50), (240, 240, 240)], 6),
     "Purple Heart": ([(110, 40, 140), (240, 240, 240), (110, 40, 140)], 3),
     "Medal of Valor": ([(90, 160, 220), (240, 240, 240), (90, 160, 220)], 10),
+    "Sea Service Ribbon": ([(40, 50, 110), (230, 200, 70), (40, 50, 110)], 2),
+    "Navy Cross": ([(40, 50, 110), (240, 240, 240), (40, 50, 110)], 7),
+    "Submarine Dolphins": ([(230, 190, 70), (40, 50, 110), (230, 190, 70)], 5),
 }
 
 
 def in_military(gs) -> bool:
-    return gs.job in ("soldier", "pilot")
+    return gs.job in MILITARY_JOBS
+
+
+def in_navy(gs) -> bool:
+    return gs.job in NAVY_JOBS
+
+
+def base_name(gs) -> str:
+    return "Port Genitopia" if in_navy(gs) else "Fort Genitopia"
+
+
+def mission_kind(gs) -> str:
+    return MISSION_KIND.get(gs.job, "combat")
 
 
 def mission_name(gs, i: int) -> str:
-    names = PILOT_MISSIONS if gs.job == "pilot" else SOLDIER_MISSIONS
+    names = {"pilot": PILOT_MISSIONS, "navy_pilot": NAVY_PILOT_MISSIONS, "sub_captain": SUB_MISSIONS,
+             "ship_captain": SHIP_MISSIONS, "sailor": SHIP_MISSIONS}.get(gs.job, SOLDIER_MISSIONS)
     return names[(gs.deployments * MISSIONS_PER_DEPLOYMENT + i) % len(names)]
+
+
+def uniform_for(gs) -> str:
+    """Which uniform the art draws for your job ("" when you're a civilian)."""
+    return {"soldier": "soldier", "pilot": "pilot", "navy_pilot": "navypilot", "sailor": "sailor",
+            "sub_captain": "navy", "ship_captain": "navy"}.get(gs.job or "", "")
 
 
 def new_day(gs) -> None:
@@ -42,7 +79,7 @@ def new_day(gs) -> None:
         return
     if gs.shifts >= 2 and gs.rng.random() < 0.3:
         gs.deploy_orders_day = gs.day
-        gs.say(f"DEPLOYMENT ORDERS: the {ENEMY} are threatening Genitopia. Report to Fort Genitopia by tomorrow!")
+        gs.say(f"DEPLOYMENT ORDERS: the {ENEMY} are threatening Genitopia. Report to {base_name(gs)} by tomorrow!")
 
 
 def award(gs, medal: str) -> None:
@@ -72,11 +109,12 @@ def resolve_mission(gs, perf: float, hp_left: float) -> str:
             gs.die("killed in action")
             return "kia"
         gs.adjust(mood=-15)
-        gs.say("You barely did anything out there. Your sergeant is furious.")
+        gs.say("You barely did anything out there. Your commanding officer is furious.")
         return "ok"
     add_service(gs, 2 + (2 if perf >= 0.85 else 0))
     if perf >= 0.85:
-        award(gs, "Distinguished Flying Cross" if gs.job == "pilot" else "Silver Star")
+        award(gs, "Distinguished Flying Cross" if gs.job in ("pilot", "navy_pilot")
+              else "Navy Cross" if in_navy(gs) else "Silver Star")
     elif perf >= 0.6:
         award(gs, "Bronze Star")
     gs.adjust(mood=6)
@@ -85,23 +123,30 @@ def resolve_mission(gs, perf: float, hp_left: float) -> str:
 
 def start_deployment(gs) -> str | None:
     if not in_military(gs):
-        return "Only soldiers and pilots get deployed."
+        return "Only soldiers, pilots and the Navy get deployed."
     gs.deploy_orders_day = 0
     gs.mission_scores = []
-    gs.say(f"You ship out to fight the {ENEMY}. {MISSIONS_PER_DEPLOYMENT} missions. Come home safe.")
+    how = {"sub_captain": "Your submarine slips out of Port Genitopia and dives",
+           "ship_captain": "Your destroyer steams out of Genitopia Bay",
+           "sailor": "Your warship steams out of Genitopia Bay",
+           "navy_pilot": "You fly out to the carrier USS Big Johnson"}.get(gs.job, "You ship out")
+    gs.say(f"{how} to fight the {ENEMY}. {MISSIONS_PER_DEPLOYMENT} missions. Come home safe.")
     return None
 
 
 def end_deployment(gs) -> None:
     scores = getattr(gs, "mission_scores", [])
     gs.deployments += 1
-    gs.money += DEPLOYMENT_PAY
+    pay = DEPLOY_PAY.get(gs.job, DEPLOYMENT_PAY)
+    gs.money += pay
     add_service(gs, 5)
-    award(gs, "Deployment Ribbon")
+    award(gs, "Sea Service Ribbon" if in_navy(gs) else "Deployment Ribbon")
+    if gs.job == "sub_captain" and "Submarine Dolphins" not in gs.medals:
+        award(gs, "Submarine Dolphins")
     if scores and min(scores) >= 0.9 and "Medal of Valor" not in gs.medals:
         award(gs, "Medal of Valor")
     gs.adjust(mood=20)
-    gs.say(f"You're home! Deployment pay: ${DEPLOYMENT_PAY}. Mayor Johnson pins your medals on in Genitopia Square.")
+    gs.say(f"You're home! Deployment pay: ${pay}. Mayor Johnson pins your medals on in Genitopia Square.")
 
 
 def medal_charm(gs) -> int:
@@ -114,7 +159,13 @@ RANKS = {
                 "General"],
     "pilot": ["Second Lieutenant", "First Lieutenant", "Captain", "Major", "Lieutenant Colonel", "Colonel",
               "Brigadier General", "General"],
+    "sailor": ["Seaman Recruit", "Seaman Apprentice", "Seaman", "Petty Officer 3rd Class", "Petty Officer 2nd Class",
+               "Petty Officer 1st Class", "Chief Petty Officer", "Master Chief Petty Officer"],
 }
+NAVY_OFFICER = ["Ensign", "Lieutenant (junior grade)", "Lieutenant", "Lieutenant Commander", "Commander", "Captain",
+                "Rear Admiral", "Vice Admiral", "Admiral"]
+for _job in ("navy_pilot", "sub_captain", "ship_captain"):
+    RANKS[_job] = NAVY_OFFICER
 THRESHOLDS = [0, 6, 14, 24, 36, 50, 66, 84, 104]
 RANK_PAY = 20
 # insignia drawn on the uniform: (kind, count)
@@ -123,6 +174,15 @@ INSIGNIA = {
     "Second Lieutenant": ("goldbar", 1), "Lieutenant": ("silverbar", 1), "First Lieutenant": ("silverbar", 1),
     "Captain": ("silverbar", 2), "Major": ("leaf", 1), "Lieutenant Colonel": ("leaf", 2), "Colonel": ("eagle", 1),
     "Brigadier General": ("star", 1), "General": ("star", 4),
+}
+NAVY_INSIGNIA = {
+    "Seaman Recruit": None, "Seaman Apprentice": ("chevron", 1), "Seaman": ("chevron", 2),
+    "Petty Officer 3rd Class": ("anchor", 1), "Petty Officer 2nd Class": ("anchor", 2),
+    "Petty Officer 1st Class": ("anchor", 3), "Chief Petty Officer": ("anchor", 4),
+    "Master Chief Petty Officer": ("anchor", 5),
+    "Ensign": ("goldbar", 1), "Lieutenant (junior grade)": ("silverbar", 1), "Lieutenant": ("silverbar", 2),
+    "Lieutenant Commander": ("leaf", 1), "Commander": ("leaf", 2), "Captain": ("eagle", 1),
+    "Rear Admiral": ("star", 2), "Vice Admiral": ("star", 3), "Admiral": ("star", 4),
 }
 
 
@@ -168,4 +228,6 @@ def add_service(gs, points: int) -> None:
 
 def insignia(gs):
     br = branch(gs)
-    return INSIGNIA.get(rank_title(gs)) if br else None
+    if not br:
+        return None
+    return (NAVY_INSIGNIA if br in NAVY_JOBS else INSIGNIA).get(rank_title(gs))

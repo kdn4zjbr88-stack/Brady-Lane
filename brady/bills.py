@@ -13,6 +13,7 @@ class Bill:
     base: int
     due_day: int
     late: bool = False
+    left: int = 0          # payments left on a loan (0 = it never ends)
 
     def amount(self, gs) -> int:
         extra = 6 * len(gs.upgrades) if self.key == "utilities" else 0
@@ -36,13 +37,21 @@ def pay(gs, key: str) -> str | None:
     gs.money -= amt
     bill.due_day += 7
     bill.late = False
+    if bill.left:
+        bill.left -= 1
+        if bill.left == 0:
+            gs.bills.remove(bill)
+            gs.say(f"Paid {bill.name.lower()}: ${amt}. That was the LAST one. The car is all yours!")
+            gs.adjust(mood=15)
+            return None
     if key == "utilities" and gs.utilities_off:
         gs.utilities_off = False
         gs.say("The power and water come back on. Hot showers, baby!")
     if key == "phone" and gs.phone_off:
         gs.phone_off = False
         gs.say("Your phone works again. 47 unread messages.")
-    gs.say(f"Paid {bill.name.lower()}: ${amt}. Next one due day {bill.due_day}.")
+    left = f" ({bill.left} payments to go)" if bill.left else ""
+    gs.say(f"Paid {bill.name.lower()}: ${amt}. Next one due day {bill.due_day}.{left}")
     return None
 
 
@@ -51,7 +60,8 @@ def due_soon(gs) -> list[Bill]:
 
 
 def new_day(gs) -> None:
-    for b in gs.bills:
+    from . import transport
+    for b in list(gs.bills):
         if b.due_day - gs.day == 2:
             gs.say(f"Reminder: {b.name.lower()} (${b.amount(gs)}) is due in 2 days.")
         over = b.overdue(gs)
@@ -67,6 +77,13 @@ def new_day(gs) -> None:
         if b.key == "phone" and over >= 2 and not gs.phone_off:
             gs.phone_off = True
             gs.say("Your phone got cut off. No Spark until you pay the bill.")
+        if b.key == "car_loan" and over >= transport.REPO_AFTER and gs.car:
+            transport.repossess(gs)
+            continue
+        if b.key == "insurance" and over == transport.LAPSE_AFTER:
+            gs.say("Your car insurance LAPSED. No driving until you pay it.")
+        if b.key == "car_loan" and over == transport.REPO_AFTER - 1:
+            gs.say("Stiff Ride Motors calls: \"Make your car payment by tomorrow or we tow it.\"")
         if b.key == "rent":
             if over == 2:
                 gs.say("Your landlord left a note: \"Pay rent in 2 days or you're OUT.\"")

@@ -823,3 +823,115 @@ def test_stockbroker_tip_and_team_stocks():
 def test_game_lasts_100_days():
     from brady.model import GAME_LENGTH_DAYS
     assert GAME_LENGTH_DAYS == 100
+
+
+# ---- transport, groceries, fishing, navy ----------------------------------------------
+def test_car_financing_payments_and_repossession():
+    from brady import bills, transport
+    gs = GameState(rng=random.Random(1))
+    gs.money = 100
+    assert transport.buy_car(gs, "sedan")            # can't afford the down payment
+    gs.money = 5000
+    assert transport.buy_car(gs, "sedan") is None
+    car = transport.CARS["sedan"]
+    assert gs.car == "sedan" and gs.money == 5000 - car.down
+    loan = next(b for b in gs.bills if b.key == "car_loan")
+    assert loan.left == transport.LOAN_WEEKS and loan.base == car.weekly
+    assert any(b.key == "insurance" for b in gs.bills)
+    gs.money = 10 ** 6
+    bills.pay(gs, "car_loan")
+    assert loan.left == transport.LOAN_WEEKS - 1
+    # skip payments long enough and it gets towed
+    loan.due_day = gs.day - transport.REPO_AFTER
+    bills.new_day(gs)
+    assert gs.car == "" and not any(b.key in ("car_loan", "insurance") for b in gs.bills)
+
+
+def test_insurance_lapse_blocks_driving_and_cash_purchase_has_no_loan():
+    from brady import bills, transport
+    gs = GameState(rng=random.Random(2))
+    gs.money = 50000
+    assert transport.buy_car(gs, "beater", cash=True) is None
+    assert not any(b.key == "car_loan" for b in gs.bills)
+    assert transport.drive(gs, "Home") is None and gs.car_trips == 1
+    ins = next(b for b in gs.bills if b.key == "insurance")
+    ins.due_day = gs.day - transport.LAPSE_AFTER
+    assert transport.insurance_lapsed(gs) and transport.can_drive(gs)
+    bills.pay(gs, "insurance")
+    assert not transport.insurance_lapsed(gs)
+    assert transport.sell_car(gs) is None and gs.car == ""
+
+
+def test_bus_fare():
+    from brady import transport
+    gs = GameState(rng=random.Random(3))
+    gs.money = 1
+    assert transport.ride_bus(gs, 2)
+    gs.money = 10
+    assert transport.ride_bus(gs, 2) is None and gs.money == 10 - transport.BUS_FARE
+
+
+def test_groceries_and_home_cooking():
+    from brady import food
+    gs = GameState(rng=random.Random(4))
+    gs.money = 100
+    assert food.cook_pantry(gs, "kit")               # nothing in the pantry yet
+    assert food.buy(gs, "kit") is None and gs.pantry["kit"] == 3
+    gs.fullness = 20
+    assert food.cook_pantry(gs, "kit") is None
+    assert gs.fullness > 50 and gs.pantry["kit"] == 2
+    gs.utilities_off = True
+    assert food.cook_pantry(gs, "kit")
+
+
+def test_fishing_keep_cook_sell_and_spoil():
+    from brady import food
+    gs = GameState(rng=random.Random(5))
+    gs.money = 100
+    assert food.can_fish(gs)                         # no rod
+    food.buy_rod(gs)
+    assert food.can_fish(gs) is None
+    food.keep(gs, "Salmon", 6.0)
+    food.keep(gs, "Bass", 2.0)
+    gs.fullness = 10
+    assert food.cook_fish(gs, "Salmon") is None and gs.fullness > 40
+    assert [f[0] for f in gs.fish] == ["Bass"]
+    money = gs.money
+    assert food.sell_fish(gs) is None and gs.money > money and not gs.fish
+    food.keep(gs, "Trout", 2.0)
+    gs.day += food.FISH_KEEPS_DAYS
+    food.new_day(gs)
+    assert not gs.fish                               # it went bad
+    rng = random.Random(1)
+    catches = [food.roll_catch(gs, rng) for _ in range(200)]
+    assert any(c and c[0] == "Sunfish" for c in catches)
+
+
+def test_navy_officers_need_a_degree():
+    from brady import jobs, military
+    gs = GameState(rng=random.Random(6))
+    assert jobs.apply(gs, "sub_captain")
+    assert jobs.apply(gs, "sailor") is None and military.in_navy(gs)
+    assert military.rank_title(gs) == "Seaman Recruit"
+    gs.degrees.append("Business")
+    for job, kind in (("sub_captain", "submarine"), ("ship_captain", "naval"), ("navy_pilot", "carrier")):
+        assert jobs.apply(gs, job) is None
+        assert military.mission_kind(gs) == kind and military.rank_title(gs) == "Ensign"
+        assert military.insignia(gs) == ("goldbar", 1)
+    assert military.base_name(gs) == "Port Genitopia"
+
+
+def test_navy_deployment_and_promotion():
+    from brady import jobs, military
+    gs = GameState(rng=random.Random(7))
+    gs.degrees.append("Nursing")
+    jobs.apply(gs, "ship_captain")
+    assert military.start_deployment(gs) is None
+    military.resolve_mission(gs, 0.95, 80)
+    assert "Navy Cross" in gs.medals
+    money = gs.money
+    military.end_deployment(gs)
+    assert gs.money == money + military.DEPLOY_PAY["ship_captain"]
+    assert "Sea Service Ribbon" in gs.medals
+    military.add_service(gs, 20)
+    assert military.rank_index(gs) >= 2

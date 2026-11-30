@@ -582,3 +582,87 @@ def test_daytime_hookup_by_text():
     assert gs.date is p
     stand_on(app, "door:apartments")
     assert app.active_popup().options[0].fn is not None
+
+
+def test_bus_ride_and_driving():
+    app = new_app()
+    gs = app.gs
+    gs.money = 60000
+    stand_on(app, "bus:0")
+    app.choose(6)                    # -> Waterfront & Pier
+    assert app.scene == "ride"
+    app.frame([])
+    app.finish_ride()
+    assert app.room == "town" and app.me.y > 3400
+    stand_on(app, "door:dealer")
+    app.choose(0)
+    stand_on(app, "showcar:pickup")
+    app.choose(0)
+    assert gs.car == "pickup"
+    stand_on(app, "exit")
+    app.choose(0)
+    app.drive_menu()
+    assert app.popup and app.popup.title.startswith("Drive")
+    app.choose(0)                    # home is listed first
+    assert app.scene == "ride"
+    app.finish_ride()
+    stand_on(app, "door:home")
+    assert app.current_spot().key == "door:home"
+
+
+def test_fishing_minigame_and_cooking_the_catch():
+    app = new_app(3)
+    gs = app.gs
+    gs.money = 200
+    app.warp("town", (1700, 3600))
+    stand_on(app, "bait")
+    app.choose(0)
+    assert gs.has_rod
+    stand_on(app, "pier")
+    app.choose(0)
+    assert app.scene == "fishing"
+    fi = app.fishing
+    fi["until"] = 0
+    app.frame([])
+    assert fi["state"] == "bite"
+    gs.rng.seed(1)
+    fi["rng"].random = lambda: 0.5
+    app.fishing_press()
+    assert fi["state"] == "reel"
+    fi["progress"] = 0.999
+    fi["zone"] = fi["fy"]
+    app.frame([])
+    assert gs.fish and fi["caught"] == 1
+    app.end_fishing()
+    assert app.scene == "world"
+    app.warp("home")
+    stand_on(app, "snack")
+    labels = [o.label for o in app.active_popup().options]
+    assert any(label.startswith("Cook your") for label in labels)
+    app.choose(len(labels) - 1)
+    assert not gs.fish
+
+
+def test_navy_station_and_missions_render():
+    app = new_app()
+    gs = app.gs
+    gs.degrees.append("Business")
+    app.warp("navy")
+    stand_on(app, "navy_recruit")
+    app.choose(2)                    # apply: submarine captain
+    assert gs.job == "sub_captain"
+    app.frame([])
+    for kind in ("submarine", "naval", "carrier"):
+        app.start_mission(kind, practice=True)
+        for _ in range(5):
+            app.frame([])
+        app.m["t0"] -= 120000
+        app.frame([])
+        assert app.scene == "world"
+    stand_on(app, "navy_recruit")
+    app.choose(0)                    # volunteer for deployment
+    assert app.scene == "deploy"
+    app.frame([])
+    app.deploy_continue()
+    assert app.scene == "submarine"
+    app.frame([])

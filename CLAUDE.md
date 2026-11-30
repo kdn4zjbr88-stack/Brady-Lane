@@ -33,12 +33,16 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `cycle.py` menstrual cycle · `bills.py` weekly bills · `pets.py` · `shops.py` (boutique accessories, gym)
 - `baseball.py` Ballers + watchable GameSim · `football.py` college/pro teams, sim, kicking · `casino.py` slots,
   blackjack, roulette, sportsbook · `stocks.py` market · `events.py` random town events · `upgrades.py` house upgrades
-- `world.py` town layout (3500x3300), buildings, interiors (furniture kinds, hotspots, upgrade-gated items).
+- `transport.py` city bus (9 stops, $2) + cars (financed: 10% down, 12 weekly loan payments + weekly insurance as
+  bills; repo after 3 days overdue, insurance lapse blocks driving). `food.py` groceries/pantry, home cooking, fishing
+  (rod/bait, cooler of fish that spoil after 3 days, sell at the market's fish counter).
+- `world.py` town layout (3500x4100; south waterfront with bay, pier, bait shack, grocery, car dealer, Port Genitopia), buildings, interiors (furniture kinds, hotspots, upgrade-gated items).
 - `art.py` supersampled cached mascot sprites (fat/muscle/uniform/medals/rank/belly/accessories), baby, pets.
 - `scenery.py` town & room painters, lights, rain, stadiums, fort, etc.
 - `ui.py` App (scenes, HUD, hotspot pop-ups via `options_for`, phone apps: Spark/Matches/Texts/Stocks/Bills/Cycle).
   Mixins: `ui_games.py` (watch baseball, casino), `ui_work.py` (kitchen/range/flight), `ui_war.py`
-  (deploy/combat/dogfight), `ui_football.py` (watch/kick).
+  (deploy/combat/dogfight + navy carrier/submarine/naval battles & Port Genitopia pop-ups), `ui_football.py`
+  (watch/kick), `ui_life.py` (bus stops, C = drive menu, ride cutscene, grocery/dealer/kitchen pop-ups, fishing).
 - `tools/make_single_html.py` web build · `tools/serve_web.py` local server with /cdn relay.
 
 ## Owner's requests so far (in order, all implemented)
@@ -59,6 +63,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 10. Deployments + combat missions, medals, uniforms, college & pro football, death by hunger/thirst/exhaustion
     and in war.
 11. Military promotions, stockbroker job + stock market, daytime hookups, 100-day game.
+12. City bus, expensive cars with payments/insurance, fishing (keep & cook the catch), grocery store, Navy
+    (sailor; officers with any degree: navy pilot / submarine captain / warship captain, each with its own deployment).
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

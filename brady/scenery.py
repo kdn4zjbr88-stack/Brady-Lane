@@ -245,7 +245,9 @@ def _fort(s, b: Building):
     pygame.draw.rect(s, (130, 130, 135), r, 3, border_radius=6)
 
 
-def _building(s, b: Building):
+def _building(s, b: Building, plain=False):
+    if b.key == "navy" and not plain:
+        return _port(s, b)
     if b.key == "ballpark":
         return _stadium(s, b)
     if b.key == "base":
@@ -359,6 +361,7 @@ def town_surface():
     for b in BUILDINGS:                          # driveway/path to each door
         dz = b.door_zone
         pygame.draw.rect(s, PAVEMENT, dz.inflate(-30, 0), border_radius=6)
+    _water(s)
     _fountain(s)
     for fb in FLOWERBEDS:
         _flowers(s, fb, rng)
@@ -367,6 +370,7 @@ def town_surface():
     for x, y in BENCHES:
         _bench(s, x, y)
     _sign(s)
+    _bus_stops(s)
     for x, y in LAMPS:
         alpha_ellipse(s, (0, 0, 0, 50), (x - 10, y - 3, 22, 8))
         pygame.draw.rect(s, (55, 55, 62), (x - 3, y - 70, 6, 72), border_radius=3)
@@ -508,6 +512,8 @@ def _floor(s, room: Room, rng):
     elif kind == "rubber":
         s.fill((55, 58, 64))
         noise(s, (0, 0, w, h), (60, 63, 70), 0.15, w * h // 20, rng, (0.5, 1.2))
+    elif kind == "deck":
+        _deck_floor(s, w, h, rng)
     elif kind == "dark":
         s.fill((48, 46, 52))
         noise(s, (0, 0, w, h), (55, 52, 60), 0.12, w * h // 25, rng, (0.5, 1.3))
@@ -532,6 +538,8 @@ def _pillow(s, r):
 
 def paint_furniture(s, kind, r, rng):
     r = pygame.Rect(r)
+    if paint_extra(s, kind, r, rng):
+        return
     if kind == "gridiron":
         paint_gridiron(s, r)
         return
@@ -1139,3 +1147,345 @@ def draw_event(surf, ev, pos, ticks, scale):
         t2 = font(10).render("PIERCINGS", True, (255, 230, 240))
         surf.blit(t1, t1.get_rect(center=(x, r.y + 18)))
         surf.blit(t2, t2.get_rect(center=(x, r.y + 36)))
+
+
+# ---- waterfront, vehicles and the navy ------------------------------------------------
+def _water(s):
+    from .world import BAIT_SHACK, BEACH, CAR_LOT, PIER, WATER
+    grad(s, BEACH.inflate(0, 30).move(0, -10), (230, 214, 170), (214, 196, 150))
+    noise(s, BEACH, (225, 208, 162), 0.06, BEACH.w * BEACH.h // 30, random.Random(21), (0.6, 1.4))
+    grad(s, WATER, (70, 150, 200), (30, 90, 150))
+    rng = random.Random(22)
+    for _ in range(260):                                   # little wave glints
+        x, y = rng.randint(0, WATER.w), rng.randint(WATER.y + 8, WATER.bottom - 4)
+        alpha_rect(s, (255, 255, 255, rng.randint(25, 60)), (x, y, rng.randint(10, 26), 2), 1)
+    alpha_rect(s, (255, 255, 255, 90), (0, WATER.y, WATER.w, 4))
+    # the fishing pier
+    alpha_rect(s, (0, 0, 0, 60), PIER.move(8, 10), 4)
+    for y in range(PIER.y, PIER.bottom, 14):
+        grad(s, (PIER.x, y, PIER.w, 13), (170, 125, 85), (140, 100, 65))
+    for y in range(PIER.y + 40, PIER.bottom, 70):
+        for px in (PIER.x - 4, PIER.right - 4):
+            ball(s, (110, 80, 55), (px + 4, y), 7, steps=4)
+    t = font(13).render("BAYSIDE PIER", True, (255, 250, 235))
+    s.blit(t, t.get_rect(center=(PIER.centerx, PIER.y + 14)))
+    # bait shack
+    b = BAIT_SHACK
+    soft_shadow(s, b, (6, 8), 70, 6, 2)
+    grad(s, b, (120, 170, 190), (85, 130, 150), 6)
+    grad(s, (b.x - 6, b.y - 8, b.w + 12, 26), (230, 230, 225), (200, 200, 195), 6)
+    for i in range(0, b.w + 12, 16):
+        pygame.draw.rect(s, (220, 70, 70), (b.x - 6 + i, b.y - 8, 8, 26))
+    grad(s, (b.x + 14, b.y + 34, b.w - 28, 30), (60, 50, 45), (40, 32, 30), 4)
+    t = font(12).render("BAIT & TACKLE", True, (255, 255, 255))
+    tr = t.get_rect(center=(b.centerx, b.y + 22))
+    alpha_rect(s, (30, 30, 40, 200), tr.inflate(10, 4), 6)
+    s.blit(t, tr)
+    # car lot next to the dealership
+    lot = CAR_LOT
+    pygame.draw.rect(s, ASPHALT, lot, border_radius=6)
+    for y in range(lot.y + 10, lot.bottom, 80):
+        pygame.draw.line(s, (235, 235, 235), (lot.x + 8, y), (lot.right - 8, y), 3)
+    for i, key in enumerate(("sedan", "pickup", "sports")):
+        car_top(s, key, (lot.centerx, lot.y + 50 + i * 80), 0)
+    for i in range(0, lot.w, 20):                          # bunting
+        pygame.draw.polygon(s, [(230, 60, 60), (250, 210, 70), (70, 130, 220)][(i // 20) % 3],
+                            [(lot.x + i, lot.y - 6), (lot.x + i + 16, lot.y - 6), (lot.x + i + 8, lot.y + 8)])
+
+
+def _bus_stops(s):
+    from .world import BUS_STOPS
+    for x, y, name in BUS_STOPS:
+        sh = pygame.Rect(x - 34, y - 30, 68, 18)
+        alpha_rect(s, (0, 0, 0, 60), sh.move(4, 6), 4)
+        grad(s, sh, (60, 150, 200), (40, 110, 160), 4)
+        for dx in (-30, 26):
+            pygame.draw.rect(s, (70, 70, 76), (x + dx, y - 14, 4, 14))
+        pygame.draw.rect(s, (90, 90, 96), (x + 40, y - 46, 4, 46))
+        ball(s, (240, 200, 60), (x + 42, y - 50), 9, steps=4)
+        t = font(9).render("BUS", True, (40, 40, 40))
+        s.blit(t, t.get_rect(center=(x + 42, y - 50)))
+
+
+def _port(s, b):
+    """Port Genitopia: the naval station, its docks and the fleet moored in the bay."""
+    _building(s, Building(b.key, b.name, b.rect, b.wall, b.roof, b.door_side), plain=True)
+    from .world import WATER
+    r = b.rect
+    for dx in (120, 440, 760):                             # concrete docks out into the bay
+        dock = pygame.Rect(r.x + dx, r.bottom - 6, 60, WATER.h - 20)
+        alpha_rect(s, (0, 0, 0, 60), dock.move(6, 8), 4)
+        grad(s, dock, (175, 175, 170), (140, 140, 136), 4)
+    ship_top(s, "carrier", (r.x + 300, WATER.y + 95))
+    ship_top(s, "destroyer", (r.x + 620, WATER.y + 70))
+    ship_top(s, "sub", (r.x + 900, WATER.y + 110))
+    # anchor emblem over the door
+    ax, ay = r.centerx + 150, r.y + 60
+    pygame.draw.circle(s, (230, 195, 80), (ax, ay), 26)
+    pygame.draw.circle(s, (40, 60, 110), (ax, ay), 22)
+    pygame.draw.line(s, (240, 210, 100), (ax, ay - 14), (ax, ay + 14), 4)
+    pygame.draw.arc(s, (240, 210, 100), (ax - 14, ay - 6, 28, 24), math.pi, math.tau, 4)
+    pygame.draw.line(s, (240, 210, 100), (ax - 8, ay - 8), (ax + 8, ay - 8), 3)
+
+
+def ship_top(s, kind, center):
+    x, y = center
+    if kind == "carrier":
+        hull = [(x - 260, y - 40), (x + 220, y - 46), (x + 270, y), (x + 220, y + 46), (x - 260, y + 40)]
+        alpha_ellipse(s, (0, 0, 0, 50), (x - 270, y - 30, 560, 100))
+        pygame.draw.polygon(s, (120, 125, 132), hull)
+        pygame.draw.polygon(s, (90, 94, 100), [(x - 240, y - 30), (x + 210, y - 34), (x + 240, y), (x + 210, y + 34),
+                                                (x - 240, y + 30)])
+        for i in range(-200, 200, 50):
+            pygame.draw.rect(s, (235, 235, 230), (x + i, y - 2, 24, 4))
+        pygame.draw.line(s, (240, 200, 70), (x - 220, y + 20), (x + 120, y - 26), 2)
+        grad(s, (x + 40, y + 26, 70, 20), (150, 155, 160), (110, 115, 120), 4)   # island
+        t = font(14).render("USS BIG JOHNSON", True, (240, 240, 235))
+        s.blit(t, t.get_rect(center=(x - 60, y + 22)))
+    elif kind == "destroyer":
+        hull = [(x - 150, y - 20), (x + 120, y - 22), (x + 170, y), (x + 120, y + 22), (x - 150, y + 20)]
+        alpha_ellipse(s, (0, 0, 0, 50), (x - 160, y - 14, 340, 50))
+        pygame.draw.polygon(s, (130, 136, 145), hull)
+        grad(s, (x - 40, y - 12, 80, 24), (165, 170, 178), (120, 126, 134), 4)
+        for gx in (x + 80, x - 100):
+            pygame.draw.circle(s, (100, 104, 112), (gx, y), 11)
+            pygame.draw.line(s, (90, 94, 100), (gx, y), (gx + (30 if gx > x else -30), y), 4)
+    else:  # submarine
+        alpha_ellipse(s, (0, 0, 0, 50), (x - 140, y - 12, 290, 44))
+        pygame.draw.ellipse(s, (40, 44, 52), (x - 140, y - 18, 280, 36))
+        grad(s, (x - 10, y - 10, 46, 20), (60, 64, 74), (35, 38, 46), 8)
+        alpha_ellipse(s, (255, 255, 255, 30), (x - 110, y - 14, 160, 8))
+
+
+def car_top(s, key, center, angle=0):
+    """A parked/driving car from above. angle 0 = pointing right, 90 = up."""
+    from .transport import CARS
+    col = CARS[key].color if key in CARS else key
+    cache_key = ("cartop", key)
+    spr = _cache.get(cache_key)
+    if spr is None:
+        long_ = {"sports": 96, "pickup": 104, "sedan": 92, "beater": 78}.get(key, 90)
+        spr = pygame.Surface((long_ + 12, 56), pygame.SRCALPHA)
+        body = pygame.Rect(6, 8, long_, 40)
+        alpha_rect(spr, (0, 0, 0, 60), body.move(3, 5), 14)
+        grad(spr, body, shade(col, 1.15), shade(col, 0.8), 14)
+        if key == "pickup":
+            grad(spr, (body.x + 6, body.y + 6, long_ * 0.38, 28), shade(col, 0.6), shade(col, 0.5), 4)
+        roof = pygame.Rect(body.x + long_ * (0.42 if key == "pickup" else 0.3), body.y + 5, long_ * 0.38, 30)
+        if key == "sports":
+            grad(spr, (roof.x, roof.y, roof.w * 0.7, roof.h), (60, 40, 40), (40, 26, 26), 8)    # open top
+        else:
+            grad(spr, roof, (120, 170, 210), (70, 110, 150), 8)
+            grad(spr, roof.inflate(-8, -6), shade(col, 1.05), shade(col, 0.9), 6)
+        for wy in (body.y - 2, body.bottom - 5):
+            for wx in (body.x + 12, body.right - 26):
+                pygame.draw.rect(spr, (25, 25, 28), (wx, wy, 16, 7), border_radius=3)
+        pygame.draw.circle(spr, (255, 245, 200), (body.right - 4, body.y + 8), 4)
+        pygame.draw.circle(spr, (255, 245, 200), (body.right - 4, body.bottom - 8), 4)
+        _cache[cache_key] = spr
+    img = pygame.transform.rotate(spr, angle) if angle else spr
+    s.blit(img, img.get_rect(center=center))
+
+
+def bus_top(s, center, angle=0):
+    spr = _cache.get("bustop")
+    if spr is None:
+        spr = pygame.Surface((190, 64), pygame.SRCALPHA)
+        body = pygame.Rect(6, 8, 176, 48)
+        alpha_rect(spr, (0, 0, 0, 60), body.move(3, 6), 10)
+        grad(spr, body, (250, 210, 70), (220, 165, 40), 10)
+        grad(spr, body.inflate(-16, -16), (240, 240, 235), (210, 210, 205), 6)
+        for i in range(5):
+            pygame.draw.rect(spr, (120, 120, 125), (body.x + 20 + i * 30, body.y + 14, 18, 20), border_radius=4)
+        t = font(11).render("GENITOPIA TRANSIT", True, (60, 60, 60))
+        spr.blit(t, t.get_rect(center=body.center))
+        _cache["bustop"] = spr
+    img = pygame.transform.rotate(spr, angle) if angle else spr
+    s.blit(img, img.get_rect(center=center))
+
+
+def car_side(s, key, center, scale=1.0, wheel_spin=0):
+    """Side view of your car (or the bus, key="bus") for the ride cutscene."""
+    from .transport import CARS
+    x, y = center
+    k = scale
+    if key == "bus":
+        body = pygame.Rect(x - 200 * k, y - 120 * k, 400 * k, 110 * k)
+        alpha_ellipse(s, (0, 0, 0, 70), (x - 210 * k, y - 10 * k, 420 * k, 26 * k))
+        grad(s, body, (252, 214, 80), (222, 165, 40), int(16 * k))
+        for i in range(6):
+            grad(s, (body.x + 30 * k + i * 58 * k, body.y + 16 * k, 44 * k, 40 * k), (170, 210, 235), (100, 140, 170),
+                 int(6 * k))
+        alpha_rect(s, (255, 255, 255, 50), (body.x + 10 * k, body.y + 6 * k, body.w - 20 * k, 6 * k), 3)
+        pygame.draw.rect(s, (60, 60, 64), (body.x, body.bottom - 22 * k, body.w, 8 * k))
+        t = font(int(18 * k)).render("GENITOPIA TRANSIT", True, (80, 60, 30))
+        s.blit(t, t.get_rect(center=(x, body.bottom - 36 * k)))
+        wheels = (x - 130 * k, x + 130 * k)
+        wr = 26 * k
+    else:
+        col = CARS[key].color
+        long_ = {"sports": 290, "pickup": 320, "sedan": 290, "beater": 240}[key]
+        low = {"sports": 46, "pickup": 74, "sedan": 60, "beater": 62}[key]
+        body = pygame.Rect(x - long_ / 2 * k, y - (low + 26) * k, long_ * k, low * k)
+        alpha_ellipse(s, (0, 0, 0, 70), (body.x - 10 * k, y - 10 * k, body.w + 20 * k, 24 * k))
+        cab_w = long_ * (0.36 if key != "pickup" else 0.3)
+        cab_x = x - (cab_w * 0.6 if key != "pickup" else -10) * k
+        cab_h = {"sports": 30, "pickup": 52, "sedan": 46, "beater": 50}[key]
+        if key == "sports":
+            pygame.draw.polygon(s, (150, 200, 230), [(cab_x, body.y), (cab_x + 26 * k, body.y - cab_h * k),
+                                                     (cab_x + 34 * k, body.y)])
+        else:
+            pygame.draw.polygon(s, shade(col, 0.9), [(cab_x, body.y + 4), (cab_x + 18 * k, body.y - cab_h * k),
+                                                     (cab_x + cab_w * k - 10 * k, body.y - cab_h * k),
+                                                     (cab_x + cab_w * k + 16 * k, body.y + 4)])
+            pygame.draw.polygon(s, (150, 200, 230), [(cab_x + 10 * k, body.y), (cab_x + 22 * k, body.y - (cab_h - 8) * k),
+                                                     (cab_x + cab_w * k - 14 * k, body.y - (cab_h - 8) * k),
+                                                     (cab_x + cab_w * k + 4 * k, body.y)])
+        grad(s, body, shade(col, 1.15), shade(col, 0.75), int(20 * k))
+        alpha_rect(s, (255, 255, 255, 60), (body.x + 16 * k, body.y + 6 * k, body.w - 32 * k, 5 * k), 3)
+        pygame.draw.circle(s, (255, 245, 200), (body.right - 8 * k, body.y + 18 * k), 6 * k)
+        if key == "beater":
+            pygame.draw.circle(s, shade(col, 0.6), (body.x + 70 * k, body.y + 30 * k), 8 * k)   # rust spot
+        wheels = (body.x + 50 * k, body.right - 50 * k)
+        wr = 22 * k
+    for wx in wheels:
+        pygame.draw.circle(s, (28, 28, 30), (wx, y - wr * 0.6), wr)
+        pygame.draw.circle(s, (170, 170, 176), (wx, y - wr * 0.6), wr * 0.5)
+        a = wheel_spin
+        pygame.draw.line(s, (110, 110, 116), (wx + math.cos(a) * wr * 0.45, y - wr * 0.6 + math.sin(a) * wr * 0.45),
+                         (wx - math.cos(a) * wr * 0.45, y - wr * 0.6 - math.sin(a) * wr * 0.45), max(1, int(3 * k)))
+
+
+def boat_side(s, kind, center, scale=1.0, enemy=False, facing=1):
+    """Side-view boats for the naval battles: warship, gunboat, sub."""
+    x, y = center
+    k = scale
+    hull = (150, 60, 60) if enemy else (120, 128, 140)
+    deck = shade(hull, 1.2)
+    d = facing
+    if kind == "sub":
+        body = pygame.Rect(x - 110 * k, y - 22 * k, 220 * k, 44 * k)
+        pygame.draw.ellipse(s, (50, 40, 40) if enemy else (45, 52, 62), body)
+        pygame.draw.rect(s, (60, 50, 50) if enemy else (55, 62, 74), (x - 18 * k, y - 46 * k, 40 * k, 30 * k),
+                         border_radius=int(6 * k))
+        pygame.draw.polygon(s, (40, 40, 44), [(x - d * 110 * k, y), (x - d * 132 * k, y - 18 * k),
+                                              (x - d * 132 * k, y + 18 * k)])
+        alpha_ellipse(s, (255, 255, 255, 40), (body.x + 20 * k, body.y + 6 * k, body.w * 0.6, 8 * k))
+        return
+    if kind == "gunboat":
+        pts = [(x - 70 * k, y - 14 * k), (x + 70 * k, y - 14 * k), (x + d * 92 * k, y - 22 * k), (x + 50 * k, y + 10 * k),
+               (x - 60 * k, y + 10 * k)]
+        pygame.draw.polygon(s, hull, pts)
+        grad(s, (x - 30 * k, y - 40 * k, 50 * k, 28 * k), deck, shade(hull, 0.9), int(5 * k))
+        pygame.draw.line(s, (60, 60, 64), (x + d * 30 * k, y - 22 * k), (x + d * 62 * k, y - 30 * k), max(2, int(5 * k)))
+        return
+    # warship (destroyer)
+    pts = [(x - 190 * k, y - 26 * k), (x + 190 * k, y - 26 * k), (x + d * 230 * k, y - 40 * k), (x + 150 * k, y + 18 * k),
+           (x - 170 * k, y + 18 * k)]
+    pts = [(x + (px - x) * d, py) for px, py in pts] if d < 0 else pts
+    pygame.draw.polygon(s, hull, pts)
+    alpha_rect(s, (0, 0, 0, 50), (x - 170 * k, y + 2 * k, 330 * k, 14 * k))
+    grad(s, (x - 70 * k, y - 76 * k, 120 * k, 50 * k), deck, shade(hull, 0.9), int(6 * k))
+    grad(s, (x - 30 * k, y - 110 * k, 50 * k, 36 * k), deck, shade(hull, 0.9), int(5 * k))
+    pygame.draw.line(s, (80, 80, 86), (x, y - 110 * k), (x, y - 150 * k), max(2, int(4 * k)))
+    for gx in (x + d * 120 * k, x - d * 120 * k):
+        pygame.draw.circle(s, shade(hull, 0.85), (gx, y - 30 * k), 16 * k)
+
+
+def _deck_floor(s, w, h, rng):
+    s.fill((150, 112, 75))
+    for y in range(0, h, 18):
+        off = rng.randint(0, 200)
+        for x in range(-off, w, 240):
+            c = shade((165, 122, 82), rng.uniform(0.9, 1.08))
+            grad(s, (x, y, 238, 17), shade(c, 1.05), shade(c, 0.92))
+            pygame.draw.circle(s, (100, 80, 60), (x + 6, y + 9), 2)
+
+
+def paint_extra(s, kind, r, rng) -> bool:
+    """Furniture for the grocery, car dealership and naval station. True if handled."""
+    if kind == "checkout":
+        grad(s, r, (90, 150, 80), (60, 110, 55), 6)
+        grad(s, (r.x + 10, r.y + 6, r.w * 0.55, 18), (60, 60, 64), (40, 40, 44), 4)          # conveyor
+        grad(s, (r.right - 70, r.y - 20, 50, 34), (60, 64, 70), (35, 38, 44), 4)            # register
+        grad(s, (r.right - 64, r.y - 16, 38, 14), (110, 200, 140), (70, 150, 100), 2)
+    elif kind in ("produce", "grocery_shelf"):
+        grad(s, r, (175, 140, 100), (130, 100, 70), 4)
+        cols = ([(230, 70, 60), (250, 200, 60), (100, 180, 80), (240, 140, 50), (150, 90, 170)] if kind == "produce"
+                else [(220, 60, 60), (60, 120, 210), (240, 220, 90), (250, 250, 245), (90, 170, 110)])
+        for y in range(r.y + 8, r.bottom - 8, 22):
+            for x in range(r.x + 6, r.right - 6, 14):
+                c = rng.choice(cols)
+                if kind == "produce":
+                    ball(s, c, (x + 6, y + 8), 6, steps=3)
+                else:
+                    grad(s, (x, y, 11, 18), shade(c, 1.1), shade(c, 0.8), 2)
+    elif kind == "freezer":
+        grad(s, r, (210, 230, 245), (160, 190, 215), 6)
+        for x in range(r.x + 8, r.right - 8, 40):
+            grad(s, (x, r.y + 8, 34, r.h - 16), (170, 210, 240), (120, 170, 210), 3)
+        t = font(12).render("FROZEN", True, (40, 80, 120))
+        s.blit(t, t.get_rect(center=r.center))
+    elif kind == "fishcounter":
+        grad(s, r, (220, 235, 240), (180, 200, 210), 6)
+        grad(s, (r.x + 8, r.y + 8, r.w - 16, r.h - 16), (240, 248, 250), (210, 225, 232), 4)
+        from .food import FISH
+        for i, f in enumerate(list(FISH.values())[:5]):
+            fx_, fy_ = r.x + 30 + i * 45, r.centery
+            pygame.draw.ellipse(s, f.color, (fx_ - 16, fy_ - 7, 32, 14))
+            pygame.draw.polygon(s, shade(f.color, 0.8), [(fx_ + 14, fy_), (fx_ + 24, fy_ - 8), (fx_ + 24, fy_ + 8)])
+        t = font(11).render("FRESH FISH · WE BUY YOUR CATCH", True, (40, 70, 90))
+        s.blit(t, t.get_rect(center=(r.centerx, r.bottom + 10)))
+    elif kind.startswith("showcar_"):
+        key = kind[8:]
+        alpha_ellipse(s, (255, 255, 255, 60), r.inflate(20, 10))
+        car_side(s, key, (r.centerx, r.bottom - 6), 0.85)
+        from .transport import CARS
+        t = font(13).render(f"${CARS[key].price:,}", True, (40, 40, 50))
+        tr = t.get_rect(center=(r.centerx, r.y + 6))
+        alpha_rect(s, (255, 255, 255, 200), tr.inflate(14, 6), 6)
+        s.blit(t, tr)
+    elif kind == "carbanner":
+        grad(s, r, (210, 40, 50), (160, 25, 35), 8)
+        t = font(16).render("10% DOWN! DRIVE TODAY!", True, (255, 255, 255))
+        s.blit(t, t.get_rect(center=r.center))
+    elif kind == "navydesk":
+        grad(s, r, (50, 64, 110), (32, 42, 80), 6)
+        grad(s, (r.x, r.y, r.w, 16), (70, 86, 135), (50, 64, 110), 6)
+        t = font(12).render("JOIN THE GENITOPIA NAVY", True, (240, 225, 160))
+        s.blit(t, t.get_rect(center=(r.centerx, r.centery + 8)))
+    elif kind == "helm":
+        cx, cy = r.centerx, r.centery
+        grad(s, (r.x + 30, cy + 10, r.w - 60, r.h // 2), (140, 100, 65), (100, 70, 45), 6)
+        pygame.draw.circle(s, (150, 105, 65), (cx, cy - 6), 40, 9)
+        for a in range(8):
+            ang = a * math.pi / 4
+            pygame.draw.line(s, (130, 90, 55), (cx, cy - 6), (cx + math.cos(ang) * 54, cy - 6 + math.sin(ang) * 54), 6)
+            ball(s, (170, 120, 75), (cx + math.cos(ang) * 56, cy - 6 + math.sin(ang) * 56), 6, steps=3)
+        ball(s, (200, 160, 80), (cx, cy - 6), 10, steps=4)
+    elif kind == "periscope":
+        grad(s, (r.centerx - 14, r.y + 20, 28, r.h - 20), (90, 96, 104), (60, 64, 72), 6)
+        grad(s, (r.x + 10, r.y, r.w - 20, 34), (110, 116, 126), (70, 74, 82), 8)
+        pygame.draw.circle(s, (70, 150, 200), (r.right - 22, r.y + 17), 9)
+        for side in (-1, 1):
+            grad(s, (r.centerx + side * 30 - 12, r.y + 60, 24, 12), (60, 60, 66), (40, 40, 44), 4)
+    elif kind == "navyjet":
+        paint_furniture(s, "jet", r.inflate(-40, -60), rng)
+        alpha_rect(s, (30, 40, 80, 255), (r.centerx - 100, r.centery - 12, 220, 26), 6)
+        t = font(13).render("GENITOPIA NAVY", True, (240, 240, 240))
+        s.blit(t, t.get_rect(center=(r.centerx + 10, r.centery + 1)))
+    elif kind == "anchor":
+        cx, cy = r.centerx, r.centery
+        alpha_ellipse(s, (0, 0, 0, 50), (r.x, r.bottom - 14, r.w, 16))
+        pygame.draw.line(s, (70, 74, 82), (cx, r.y + 10), (cx, r.bottom - 14), 9)
+        pygame.draw.arc(s, (70, 74, 82), (r.x + 6, r.centery - 10, r.w - 12, r.h // 2 + 6), math.pi, math.tau, 9)
+        pygame.draw.line(s, (70, 74, 82), (cx - 24, r.y + 24), (cx + 24, r.y + 24), 7)
+        pygame.draw.circle(s, (70, 74, 82), (cx, r.y + 8), 9, 4)
+    elif kind == "lifering":
+        pygame.draw.circle(s, (240, 240, 240), r.center, r.w // 2)
+        for a in range(4):
+            pygame.draw.arc(s, (220, 60, 60), r, a * math.pi / 2, a * math.pi / 2 + math.pi / 4, 14)
+        pygame.draw.circle(s, (90, 100, 120), r.center, r.w // 2 - 15)
+    else:
+        return False
+    return True

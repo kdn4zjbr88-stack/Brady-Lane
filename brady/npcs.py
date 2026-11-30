@@ -579,6 +579,56 @@ NPCS.append(Npc("bubba", "Coach Bubba", "Football coach", Character("penis", "Co
       ("Ice cold, coach", "\"Then lace up and prove it.\"", None, 6),
       ("Just blood, I think", "\"...Work on that.\"")),
 ], sti_risk=0.06))
+NPCS += [
+    Npc("mabel", "Mabel", "Runs Meat & Two Veg market", Character("vagina", "Mabel", "Tan", "Gray", "glasses"),
+        "grocery", (450, 162), 61, decline="\"Sweetie, I've been married 40 years. But take a free grape.\"", daily=[
+            L("Cooking at home saves money AND you know what's in it. Unlike the Diner. Don't tell Bean.",
+              ("I'll cook more", "\"That's my favorite customer.\"", None, 5),
+              ("Bean's burgers though...", "\"I know. I KNOW.\"")),
+            L("Bring me your fish from the pier! The fish counter pays fair. Swordfish pays VERY fair.",
+              ("Swordfish?!", "\"Rare as a polite driver. But they're out there.\"", None, 4),
+              ("I don't fish", "\"Old Salty at the bait shack will sort you out.\"")),
+            L("It's {weekday}, so the melons are fresh. Every day is melon day, honestly.",
+              ("Nice melons", "\"Thank you, I grow them myself.\"", fx(mood=3), 4),
+              ("I'll take two", "\"Two melons for the {job}! Coming right up.\"")),
+        ]),
+    Npc("rick", "Slick Rick", "Salesman at Stiff Ride Motors", Character("penis", "Slick Rick", "Beige", "Brown", "goldchain"),
+        "dealer", (670, 162), 41, daily=[
+            L("What's it gonna take to put you in a Stallion GT TODAY? Besides $38,000. And good credit.",
+              ("I'm just looking", "\"Looking is how it STARTS, friend.\""),
+              ("Can I test drive?", "\"Only if you buy it first. Company policy.\"", None, 4)),
+            L("Ten percent down, easy weekly payments! Insurance is mandatory though. Don't miss payments. The tow guy LOVES his job.",
+              ("Sounds fair", "\"It's not, but thank you.\"", None, 3),
+              ("Sounds like a trap", "\"A trap with HEATED SEATS.\"")),
+            L("Happy {weekday}! The bus? Sure it's cheap. But does the bus make people jealous? Exactly.",
+              ("Good point", "\"I'm a professional.\"", None, 5),
+              ("The bus is fine", "He clutches his chest. \"Don't say that in here.\"")),
+        ], sti_risk=0.14),
+    Npc("chief", "Chief Salty", "Navy recruiter at Port Genitopia", Character("penis", "Chief Salty", "Ebony", "Gray", "sailorcap"),
+        "navy", (250, 162), 49, daily=[
+            L("Join the Navy and see the world! Mostly it's water. But it's WORLD water.",
+              ("Anchors aweigh!", "\"Now you're talking like a sailor!\"", None, 5),
+              ("I get seasick", "\"So did I. For eleven years.\"")),
+            L("Got a college degree? Then you could be an officer: fly off a carrier, captain a sub, or command a warship.",
+              ("Which is best?", "\"Subs are quiet, warships are loud, pilots are insufferable.\"", None, 4),
+              ("No degree yet", "\"The university's up north. Or start as a sailor, no shame in it.\"")),
+            L("It's {weekday}. I swabbed this deck three times today. It's a floor. On land. Old habits.",
+              ("Very shiny", "\"Thank you. I can see my face in it.\"", None, 4),
+              ("That's a lot", "\"Discipline!\"")),
+        ], sti_risk=0.08),
+    Npc("admiral", "Admiral Seaman", "Commands the Genitopia fleet", Character("vagina", "Adm. Seaman", "Brown", "Black", "officercap"),
+        "navy", (760, 230), 55, decline="\"I'm married to the sea, sailor. And also to Gerald.\"", daily=[
+            L("The {gossip_a} rumor is that the Raiders built a new submarine. My rumor is that we'll sink it.",
+              ("Aye aye, Admiral!", "\"Good answer.\"", None, 5),
+              ("A Raider sub?", "\"The 'Black Snake'. Ridiculous name. Dangerous boat.\"")),
+            L("A good captain knows her ship, her crew and her coffee order. In that order. Actually, coffee first.",
+              ("Coffee first", "\"You'll go far.\"", None, 6),
+              ("Crew first", "\"Noble. Wrong, but noble.\"")),
+            L("Happy {weekday}. Fair winds and following seas. That means 'have a nice day' in Navy.",
+              ("Fair winds, Admiral", "\"Following seas, sailor.\"", None, 5),
+              ("Nice day to you too", "\"Close enough.\"")),
+        ]),
+]
 NPC_BY_KEY = {n.key: n for n in NPCS}
 for _n in NPCS:
     for _i, _ln in enumerate(_n.daily):

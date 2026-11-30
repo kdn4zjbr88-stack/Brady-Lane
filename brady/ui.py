@@ -20,6 +20,7 @@ from .ui_games import GamesMixin
 from .ui_work import WorkMixin
 from .ui_war import WarMixin
 from .ui_football import FootballMixin
+from .ui_life import LifeMixin
 from .world import BUILDING_BY_KEY, BUILDINGS, FOUNTAIN, ROOMS, TOWN_SIZE, Hotspot, town_solids
 
 W, H = 1280, 720          # 16:9 widescreen (matches the browser canvas, scales to fullscreen)
@@ -144,7 +145,7 @@ def panel(surf, rect, alpha=215, radius=16):
     scenery.alpha_rect(surf, (22, 18, 30, alpha), rect, radius)
 
 
-class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
+class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin):
     PHONE = pygame.Rect(W - 400, 80, 360, 600)
 
     def __init__(self, seed=None):
@@ -378,7 +379,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
             fx_, fy_, fr_ = FOUNTAIN
             spots.append(Hotspot("fountain", pygame.Rect(fx_ - fr_ - 50, fy_ - fr_ - 40, 2 * fr_ + 100, 2 * fr_ + 80),
                                  "Fountain"))
-            return spots + [Hotspot(f"door:{b.key}", b.door_zone, b.name) for b in BUILDINGS]
+            return spots + self.life_spots() + [Hotspot(f"door:{b.key}", b.door_zone, b.name) for b in BUILDINGS]
         spots = ROOMS[self.room].spots(self.gs.upgrades)
         spots = [Hotspot(f"talk:{n.key}", pygame.Rect(n.pos[0] - 55, n.pos[1] - 50, 110, 90), n.name)
                  for n in npcs.npcs_in(self.room, self.gs) if n.key in ("coach", "brick")] + spots
@@ -391,7 +392,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         return spots
 
     def uniform(self):
-        return self.gs.job if self.gs.job in ("soldier", "pilot") else ""
+        return military.uniform_for(self.gs)
 
     def partner_home(self):
         """Is your live-in partner at home right now (and not already waiting in bed)?"""
@@ -573,7 +574,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                                   self.begin_shift if ok else None))
             else:
                 need = f" · needs charm {job.min_charm}" if job.min_charm else ""
-                if job.degree:
+                if job.degree == "any":
+                    need = " · needs a degree" + (" (have one!)" if gs.degrees else "")
+                elif job.degree:
                     need = f" · needs {job.degree} degree" + (" (you have it!)" if job.degree in gs.degrees else "")
                 out.append(Option(f"Apply: {job.title}", f"${job.pay}/shift · {job.perk}{need}",
                                   self.do(jobs.apply, job.key)))
@@ -846,7 +849,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                 return Popup(b.name, [Option("Closed", "Opens in the evening", None)])
             if b.key == "club" and gs.baby_with_you:
                 return Popup(b.name, [Option("Bouncer: \"No babies!\"", "Leave the baby in the crib at home", None)])
-            if b.key in ("office", "diner", "pharmacy", "studio", "hardware") and gs.time_name == "Night":
+            if b.key in ("office", "diner", "pharmacy", "studio", "hardware", "grocery", "dealer") and gs.time_name == "Night":
                 return Popup(b.name, [Option("Closed", "Come back in the morning", None)])
             if b.key == "casino" and gs.slot == 0:
                 return Popup(b.name, [Option("Closed", "Opens in the afternoon", None)])
@@ -862,6 +865,26 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
             elif b.key == "ballpark":
                 sub = f"Game tonight vs the {baseball.opponent(gs)}!" if baseball.is_game_day(gs) else f"Ballers {baseball.record(gs)}"
             return Popup(b.name, [Option("Go inside", sub, lambda: self.warp(b.key))])
+        if key.startswith("bus:"):
+            return self.bus_popup(int(key[4:]))
+        if key == "pier":
+            return self.pier_popup()
+        if key == "bait":
+            return self.bait_popup()
+        if key == "grocery":
+            return self.grocery_popup(spot)
+        if key == "fishmonger":
+            return self.fishmonger_popup()
+        if key == "dealer":
+            return self.dealer_popup(spot)
+        if key.startswith("showcar:"):
+            return self.showcar_popup(key[8:])
+        if key == "snack":
+            return self.kitchen_popup("Fridge", False)
+        if key == "cook":
+            return self.kitchen_popup("Chef's kitchen", True)
+        if key in ("navy_recruit", "helm", "periscope", "navyjet"):
+            return self.navy_popup(key, spot)
         if key == "exit":
             b = BUILDING_BY_KEY[self.room]
             return Popup("Exit", [Option("Leave", f"Back to {TOWN_NAME}", lambda: self.warp("town", b.outside_spot))])
@@ -933,7 +956,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         if key == "recruit":
             orders = gs.deploy_orders_day > 0
             opts = self.job_options("base")
-            if military.in_military(gs):
+            if military.in_military(gs) and not military.in_navy(gs):
                 opts.insert(0, Option("REPORT FOR DEPLOYMENT" if orders else "Volunteer for deployment",
                                       "3 combat missions · $300 + medals" if not orders else "Your unit ships out now",
                                       self.start_deployment))
@@ -1227,6 +1250,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
             person(n.look, x, y, frame)
             drawables.append((y + 1, lambda x=x, y=y, n=n: self.name_tag(n.name, x - ox, y - oy - 132)))
         if self.room == "town":
+            self.town_vehicles(drawables, view, ox, oy)
             for ev in gs.events:
                 if view.collidepoint(ev.x, ev.y):
                     drawables.append((ev.y, lambda ev=ev: scenery.draw_event(s, ev, (ev.x - ox, ev.y - oy),
@@ -1300,6 +1324,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         info = F(16).render(f"${gs.money}  ·  Condoms {gs.condoms}  ·  Charm {gs.charm}", True, GOOD)
         s.blit(info, info.get_rect(topright=(W - 22, 16)))
         hint = "P phone · B family · 1-9 choose · F11 fullscreen" if (gs.baby or gs.pets) else "P phone · 1-9 / E choose · F11 fullscreen"
+        if gs.car:
+            hint = "C drive · " + hint
         h = F(12, False).render(hint, True, MUTED)
         s.blit(h, h.get_rect(topright=(W - 22, 40)))
         sym = gs.symptoms()
@@ -1357,6 +1383,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
         self.screen.blit(small, mm)
         for ev in self.gs.events:
             pygame.draw.circle(self.screen, (255, 220, 90), (mm.x + ev.x * k, mm.y + ev.y * k), 3)
+        from .world import BUS_STOPS
+        for x, y, _ in BUS_STOPS:
+            pygame.draw.rect(self.screen, (60, 150, 220), (mm.x + x * k - 2, mm.y + y * k - 2, 5, 5))
+        bx, by, _ = self.bus_position()
+        pygame.draw.rect(self.screen, (250, 210, 70), (mm.x + bx * k - 3, mm.y + by * k - 2, 7, 5))
         pygame.draw.circle(self.screen, (255, 255, 255), (mm.x + self.me.x * k, mm.y + self.me.y * k), 5)
         pygame.draw.circle(self.screen, ACCENT, (mm.x + self.me.x * k, mm.y + self.me.y * k), 4)
 
@@ -1387,6 +1418,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                 self.baby_menu()
         elif pygame.K_1 <= e.key <= pygame.K_9:
             self.choose(e.key - pygame.K_1)
+        elif e.key == pygame.K_c:
+            if self.popup and self.popup.title.startswith("Drive your"):
+                self.popup = None
+            else:
+                self.drive_menu()
         elif e.key in (pygame.K_e, pygame.K_RETURN, pygame.K_SPACE):
             popup = self.active_popup()
             if popup:
@@ -1437,7 +1473,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                                               color=(60, 160, 100) if kind == "buy" else (170, 60, 70), size=14)
         elif self.phone_tab == "bills":
             for i, b in enumerate(gs.bills):
-                btns[("pay", b.key)] = Button((P.right - 104, P.y + 112 + i * 70, 84, 44), "Pay", color=(60, 160, 100))
+                btns[("pay", b.key)] = Button((P.right - 104, P.y + 112 + i * (70 if len(gs.bills) <= 6 else 62), 84, 44), "Pay", color=(60, 160, 100))
         return btns
 
     def draw_phone(self, mouse):
@@ -1507,10 +1543,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
                     b.draw(s, mouse)
         elif self.phone_tab == "bills":
             for i, b in enumerate(gs.bills):
-                y = P.y + 104 + i * 70
+                y = P.y + 104 + i * (70 if len(gs.bills) <= 6 else 62)
                 row = pygame.Rect(P.x + 16, y, 328, 60)
                 scenery.alpha_rect(s, (255, 255, 255, 200), row, 12)
-                s.blit(F(17).render(f"{b.name}  ${b.amount(gs)}", True, dark), (row.x + 12, row.y + 8))
+                left = f"  ({b.left} left)" if b.left else ""
+                s.blit(F(17).render(f"{b.name}  ${b.amount(gs)}{left}", True, dark), (row.x + 12, row.y + 8))
                 over, days = b.overdue(gs), b.due_day - gs.day
                 txt, col = ((f"OVERDUE by {over} day{'s' * (over > 1)}", BAD) if over else
                             ("Due today", (210, 140, 40)) if days == 0 else (f"Due day {b.due_day} (in {days})", soft))
@@ -1966,7 +2003,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin):
             self.update_batting()
         elif self.scene == "watch":
             self.update_watch()
-        elif self.scene in ("kitchen", "range", "flight", "combat", "dogfight", "fbwatch", "kick"):
+        elif self.scene in ("kitchen", "range", "flight", "combat", "dogfight", "fbwatch", "kick", "ride", "fishing",
+                            "carrier", "submarine", "naval"):
             getattr(self, f"update_{self.scene}")()
         self.screen.fill(BG)
         getattr(self, f"draw_{self.scene}")(mouse)

@@ -15,7 +15,16 @@ from .model import Character
 
 MISSION_SECONDS = 60
 RAIDER = Character("penis", "Raider", "Tan", "Brown", "raider")
-KILL_TARGET = {"combat": 14, "dogfight": 10}
+KILL_TARGET = {"combat": 14, "dogfight": 10, "carrier": 10, "submarine": 8, "naval": 12}
+OBJECTIVE = {"combat": "Raiders down", "dogfight": "Jets downed", "carrier": "Targets hit", "submarine": "Ships sunk",
+             "naval": "Boats sunk"}
+BRIEF = {
+    "combat": "Take out at least 14 Raiders. Stay behind cover.",
+    "dogfight": "Take down at least 10 enemy jets. Watch your six.",
+    "carrier": "Catapult off the carrier and down 10 Raider jets over the bay.",
+    "submarine": "Stay deep, dodge depth charges and torpedo 8 Raider ships and subs.",
+    "naval": "Steer with A/D, aim the guns with the mouse and sink 12 Raider gunboats.",
+}
 
 
 def _ui():
@@ -38,7 +47,7 @@ class WarMixin:
         if dep["phase"] == "brief":
             gs.mission_name_cache = military.mission_name(gs, dep["i"])
             dep["medals_before"] = len(gs.medals)
-            self.start_mission("dogfight" if gs.job == "pilot" else "combat")
+            self.start_mission(military.mission_kind(gs))
             return
         # debrief -> next
         if dep["outcome"] == "kia" or gs.game_over:
@@ -46,7 +55,7 @@ class WarMixin:
             return
         if dep["outcome"] == "wounded" or dep["i"] + 1 >= military.MISSIONS_PER_DEPLOYMENT:
             military.end_deployment(gs)
-            self.warp("town", BUILDING_OUTSIDE("base"))
+            self.warp("town", BUILDING_OUTSIDE("navy" if military.in_navy(gs) else "base"))
             self.scene = "world"
             self.after_action()
             return
@@ -54,8 +63,17 @@ class WarMixin:
         dep["phase"] = "brief"
 
     def mission_done(self, perf, hp):
-        gs, dep = self.gs, self.dep
+        gs = self.gs
         perf = max(0.0, min(1.0, perf))
+        if self.m.get("practice"):
+            gs.adjust(mood=4 + int(perf * 8), energy=-8)
+            gs.say(f"Training drill done: {int(perf * 100)}%. " + ("The Admiral nods. High praise." if perf > 0.7
+                                                                  else "Keep drilling, sailor."))
+            gs.advance()
+            self.scene = "world"
+            self.after_action()
+            return
+        dep = self.dep
         gs.mission_scores.append(perf)
         dep["perf"], dep["hp"] = perf, hp
         dep["outcome"] = military.resolve_mission(gs, perf, hp)
@@ -75,7 +93,7 @@ class WarMixin:
             scenery.alpha_rect(s, (255, 255, 255, 8), (i, 0, 40, U.H))
         box = pygame.Rect(U.W // 2 - 420, 70, 840, 520)
         U.panel(s, box, 220, 20)
-        uniform = gs.job if gs.job in ("soldier", "pilot") else "soldier"
+        uniform = military.uniform_for(gs) or "soldier"
         draw_character(s, gs.character, (box.x + 150, box.bottom - 60), 1.0, gs.mood, gs.energy, ticks=self.ticks,
                        uniform=uniform, medals=gs.medals, fat=gs.fat_level, muscle=gs.muscle_level,
                        rank=military.insignia(gs))
@@ -88,8 +106,7 @@ class WarMixin:
             name = military.mission_name(gs, dep["i"])
             lines = [f"Objective: {name}.",
                      f"Enemy: the {military.ENEMY}.",
-                     ("Take down at least 10 enemy jets. Watch your six." if gs.job == "pilot"
-                      else "Take out at least 14 Raiders. Stay behind cover."),
+                     BRIEF[military.mission_kind(gs)],
                      "Do your duty. Freeze up out there and you may not come home.",
                      f"Health {int(gs.health)} · Energy {int(gs.energy)}" + ("  (rest before you go!)" if gs.health < 40 else "")]
             btn = "Begin mission"
@@ -130,14 +147,21 @@ class WarMixin:
             self.deploy_continue()
 
     # ================================================================ missions (shared)
-    def start_mission(self, kind):
+    def start_mission(self, kind, practice=False):
         U = _ui()
         self.m = {"kind": kind, "t0": pygame.time.get_ticks(), "hp": 100.0, "kills": 0, "x": U.W / 2,
                   "y": U.H - 120 if kind == "combat" else U.H / 2, "vy": 0.0, "enemies": [], "shots": [],
                   "enemy_shots": [], "puffs": [], "next_enemy": 0, "last_shot": 0, "aim": (U.W / 2, 200),
-                  "rng": random.Random(self.gs.rng.random()), "hurt_until": 0, "dist": 0.0}
-        if kind == "dogfight":
+                  "rng": random.Random(self.gs.rng.random()), "hurt_until": 0, "dist": 0.0, "practice": practice}
+        if practice:
+            self.popup = None
+            self.gs.mission_name_cache = "Training drill"
+        if kind in ("dogfight", "carrier"):
             self.m["x"] = 220
+        if kind == "submarine":
+            self.m["x"], self.m["y"] = 260, 480
+        if kind == "naval":
+            self.m["y"] = U.H - 90
         self.scene = kind
 
     def _mission_over(self):
@@ -156,7 +180,7 @@ class WarMixin:
         box = pygame.Rect(16, 16, 360, 84)
         U.panel(s, box, 210, 12)
         s.blit(U.F(16).render(self.gs.mission_name_cache, True, (255, 215, 90)), (box.x + 12, box.y + 8))
-        s.blit(U.F(15).render(f"{objective}: {m['kills']}/{KILL_TARGET[m['kind']]}  ·  {int(left)}s", True, U.TEXT),
+        s.blit(U.F(15).render(f"{OBJECTIVE[m['kind']]}: {m['kills']}/{KILL_TARGET[m['kind']]}  ·  {int(left)}s", True, U.TEXT),
                (box.x + 12, box.y + 34))
         hp = max(0, m["hp"])
         scenery.alpha_rect(s, (255, 255, 255, 30), (box.x + 12, box.y + 60, 330, 12), 6)
@@ -274,7 +298,7 @@ class WarMixin:
         pygame.draw.circle(s, (30, 30, 30), (mx, my), 14, 2)
         pygame.draw.line(s, (30, 30, 30), (mx - 20, my), (mx + 20, my), 2)
         pygame.draw.line(s, (30, 30, 30), (mx, my - 20), (mx, my + 20), 2)
-        self._mission_hud("Raiders down")
+        self._mission_hud("")
         U = _ui()
         h = U.F(14, False).render("WASD move (stay near the sandbags) · aim with the mouse · click or hold to fire", True, U.TEXT)
         r = h.get_rect(center=(U.W // 2, U.H - 12))
@@ -353,17 +377,26 @@ class WarMixin:
         pygame.draw.polygon(s, wing, pts([(-76, -2), (-66, -28), (-54, -28), (-54, -2)]))
         pygame.draw.ellipse(s, (60, 120, 180) if not enemy else (40, 40, 50), (x + d * 34 - 16, y - 7, 32, 14))
 
-    def draw_dogfight(self, mouse):
+    def draw_dogfight(self, mouse, sea=False):
         U = _ui()
         s, m = self.screen, self.m
-        scenery.grad(s, (0, 0, U.W, U.H), (110, 140, 200), (230, 190, 160))
+        scenery.grad(s, (0, 0, U.W, U.H), (110, 140, 200), (230, 190, 160) if not sea else (180, 210, 235))
         for i in range(8):
             x = (i * 260 - m["dist"] * 0.4) % (U.W + 300) - 150
             for dx, r in ((0, 34), (30, 44), (65, 30)):
                 pygame.draw.circle(s, (245, 240, 245), (x + dx, 110 + (i * 83) % 330), r)
-        for i in range(12):
-            x = (i * 180 - m["dist"] * 0.9) % (U.W + 360) - 180
-            pygame.draw.ellipse(s, (120, 110, 90) if i % 2 else (100, 95, 80), (x, U.H - 70, 360, 150))
+        if sea:
+            scenery.grad(s, (0, U.H - 90, U.W, 90), (60, 130, 190), (25, 70, 130))
+            for i in range(30):
+                x = (i * 97 - m["dist"] * 1.2) % (U.W + 40) - 20
+                scenery.alpha_rect(s, (255, 255, 255, 60), (x, U.H - 80 + (i * 29) % 70, 24, 3), 2)
+            cx = 160 - m["dist"] * 0.9                     # the carrier you launched from, falling behind
+            if cx > -400:
+                scenery.boat_side(s, "warship", (cx, U.H - 70), 1.3)
+        else:
+            for i in range(12):
+                x = (i * 180 - m["dist"] * 0.9) % (U.W + 360) - 180
+                pygame.draw.ellipse(s, (120, 110, 90) if i % 2 else (100, 95, 80), (x, U.H - 70, 360, 150))
         for e in m["enemies"]:
             self._jet(e["x"], e["y"], enemy=True)
         for sh in m["shots"]:
@@ -372,7 +405,7 @@ class WarMixin:
             pygame.draw.circle(s, (240, 80, 50), (sh[0], sh[1]), 5)
         self._puffs()
         self._jet(m["x"], m["y"] + (math.sin(self.ticks / 20) * 5 if self.ticks < m["hurt_until"] else 0))
-        self._mission_hud("Jets downed")
+        self._mission_hud("")
         U = _ui()
         h = U.F(14, False).render("UP / DOWN (W / S) to fly · SPACE or click to fire · don't ram the red jets", True, U.TEXT)
         r = h.get_rect(center=(U.W // 2, U.H - 12))
@@ -384,6 +417,266 @@ class WarMixin:
 
     def key_dogfight(self, e):
         pass
+
+
+    # ================================================================ navy: carrier strike (navy pilot)
+    def update_carrier(self):
+        self.update_dogfight()
+
+    def draw_carrier(self, mouse):
+        self.draw_dogfight(mouse, sea=True)
+
+    def click_carrier(self, pos):
+        self.fire()
+
+    def key_carrier(self, e):
+        pass
+
+    # ================================================================ navy: submarine
+    SURFACE = 200
+
+    def update_submarine(self):
+        U = _ui()
+        if self._mission_over():
+            return
+        m, now, rng = self.m, pygame.time.get_ticks(), self.m["rng"]
+        keys = pygame.key.get_pressed()
+        dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
+        dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
+        m["x"] = max(120, min(U.W - 300, m["x"] + dx * 3.5))
+        m["y"] = max(self.SURFACE + 90, min(U.H - 50, m["y"] + dy * 3))
+        m["dist"] += 2
+        if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
+            self.torpedo()
+        if now >= m["next_enemy"] and len(m["enemies"]) < 4:
+            ship = rng.random() < 0.6
+            m["enemies"].append({"kind": "ship" if ship else "sub", "x": U.W + 140,
+                                 "y": self.SURFACE if ship else rng.randint(self.SURFACE + 120, U.H - 80),
+                                 "hp": 2, "v": rng.uniform(1.2, 2.2), "next_shot": now + rng.randint(800, 1800)})
+            m["next_enemy"] = now + rng.randint(1500, 2600)
+        for e in m["enemies"]:
+            e["x"] -= e["v"]
+            if now >= e["next_shot"] and 80 < e["x"] < U.W:
+                if e["kind"] == "ship":      # depth charge, sinks slowly
+                    m["enemy_shots"].append([e["x"], e["y"] + 10, rng.uniform(-0.6, 0.6), 1.6])
+                else:                        # enemy torpedo
+                    m["enemy_shots"].append([e["x"] - 100, e["y"], -5, (m["y"] - e["y"]) / 160])
+                e["next_shot"] = now + rng.randint(1500, 2600)
+        for sh in m["shots"] + m["enemy_shots"]:
+            sh[0] += sh[2]
+            sh[1] += sh[3]
+        for sh in list(m["shots"]):
+            for e in list(m["enemies"]):
+                if abs(sh[0] - e["x"]) < (110 if e["kind"] == "sub" else 90) and abs(sh[1] - e["y"]) < 30:
+                    e["hp"] -= 1
+                    if sh in m["shots"]:
+                        m["shots"].remove(sh)
+                    if e["hp"] <= 0:
+                        m["enemies"].remove(e)
+                        m["kills"] += 1
+                        m["puffs"].append((e["x"], e["y"], now))
+                    break
+        for sh in list(m["enemy_shots"]):
+            if abs(sh[0] - m["x"]) < 100 and abs(sh[1] - m["y"]) < 26:
+                m["enemy_shots"].remove(sh)
+                m["hp"] -= 15
+                m["hurt_until"] = now + 300
+                m["puffs"].append((sh[0], sh[1], now))
+        m["enemies"] = [e for e in m["enemies"] if e["x"] > -200]
+        m["shots"] = [s for s in m["shots"] if -40 < s[0] < U.W + 40 and self.SURFACE - 30 < s[1] < U.H + 20]
+        m["enemy_shots"] = [s for s in m["enemy_shots"] if -40 < s[0] < U.W + 40 and s[1] < U.H + 20]
+
+    def torpedo(self, target=None):
+        m, now = self.m, pygame.time.get_ticks()
+        if now - m["last_shot"] < 550:
+            return
+        m["last_shot"] = now
+        tx, ty = target or pygame.mouse.get_pos()
+        ang = math.atan2(ty - m["y"], tx - (m["x"] + 110))
+        if math.cos(ang) < 0.2:                # torpedo tubes face forward
+            ang = math.copysign(math.acos(0.2), ang)
+        m["shots"].append([m["x"] + 110, m["y"], math.cos(ang) * 8, math.sin(ang) * 8])
+
+    def draw_submarine(self, mouse):
+        U = _ui()
+        s, m = self.screen, self.m
+        scenery.grad(s, (0, 0, U.W, self.SURFACE), (120, 170, 220), (200, 215, 225))
+        scenery.grad(s, (0, self.SURFACE, U.W, U.H - self.SURFACE), (40, 110, 160), (8, 30, 60))
+        for i in range(50):                     # drifting bubbles and specks
+            x = (i * 131 - m["dist"] * (0.5 + (i % 3) * 0.3)) % (U.W + 40) - 20
+            y = self.SURFACE + 20 + (i * 71) % (U.H - self.SURFACE - 30)
+            scenery.alpha_ellipse(s, (255, 255, 255, 35), (x, y, 6, 6))
+        for i in range(8):
+            x = (i * 220 - m["dist"] * 0.8) % (U.W + 240) - 120
+            pygame.draw.ellipse(s, (30, 50, 50), (x, U.H - 30, 240, 80))
+        scenery.alpha_rect(s, (255, 255, 255, 80), (0, self.SURFACE - 2, U.W, 4))
+        for e in m["enemies"]:
+            if e["kind"] == "ship":
+                scenery.boat_side(s, "warship", (e["x"], e["y"] + 10), 0.55, enemy=True, facing=-1)
+            else:
+                scenery.boat_side(s, "sub", (e["x"], e["y"]), 0.8, enemy=True, facing=-1)
+        for sh in m["enemy_shots"]:
+            if sh[2] == 0 or abs(sh[3]) > 1:     # depth charge barrel
+                pygame.draw.rect(s, (60, 60, 64), (sh[0] - 8, sh[1] - 10, 16, 20), border_radius=4)
+            else:
+                pygame.draw.ellipse(s, (180, 60, 50), (sh[0] - 14, sh[1] - 4, 28, 8))
+        for sh in m["shots"]:
+            pygame.draw.ellipse(s, (230, 230, 220), (sh[0] - 14, sh[1] - 4, 28, 8))
+            scenery.alpha_ellipse(s, (255, 255, 255, 70), (sh[0] - sh[2] * 4 - 8, sh[1] - sh[3] * 4 - 4, 10, 10))
+        self._puffs()
+        jig = math.sin(self.ticks / 25) * 4 if self.ticks < m["hurt_until"] else 0
+        scenery.boat_side(s, "sub", (m["x"] + jig, m["y"]), 1.0)
+        mx, my = mouse
+        pygame.draw.circle(s, (230, 240, 255), (mx, my), 14, 2)
+        self._mission_hud("")
+        h = U.F(14, False).render("WASD to steer the sub · aim with the mouse · click or SPACE fires torpedoes · "
+                                  "dodge the depth charges", True, U.TEXT)
+        r = h.get_rect(center=(U.W // 2, U.H - 12))
+        scenery.alpha_rect(s, (0, 0, 0, 150), r.inflate(20, 6), 8)
+        s.blit(h, r)
+
+    def click_submarine(self, pos):
+        self.torpedo(pos)
+
+    def key_submarine(self, e):
+        pass
+
+    # ================================================================ navy: warship gun battle
+    HORIZON = 230
+
+    def update_naval(self):
+        U = _ui()
+        if self._mission_over():
+            return
+        m, now, rng = self.m, pygame.time.get_ticks(), self.m["rng"]
+        keys = pygame.key.get_pressed()
+        dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
+        m["x"] = max(220, min(U.W - 220, m["x"] + dx * 4))
+        m["dist"] += 1
+        if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
+            self.shell()
+        if now >= m["next_enemy"] and len(m["enemies"]) < 6:
+            side = rng.choice((-1, 1))
+            m["enemies"].append({"x": -120 if side > 0 else U.W + 120, "y": rng.randint(self.HORIZON + 30, 470),
+                                 "v": side * rng.uniform(1.0, 2.4), "hp": 2, "next_shot": now + rng.randint(1000, 2000)})
+            m["next_enemy"] = now + rng.randint(900, 1700)
+        for e in m["enemies"]:
+            e["x"] += e["v"]
+            if now >= e["next_shot"] and 0 < e["x"] < U.W:
+                ang = math.atan2(m["y"] - 60 - e["y"], m["x"] - e["x"]) + rng.uniform(-0.12, 0.12)
+                m["enemy_shots"].append([e["x"], e["y"] - 20, math.cos(ang) * 5, math.sin(ang) * 5])
+                e["next_shot"] = now + rng.randint(1600, 2800)
+        for sh in m["shots"] + m["enemy_shots"]:
+            sh[0] += sh[2]
+            sh[1] += sh[3]
+        for sh in list(m["shots"]):
+            for e in list(m["enemies"]):
+                k = self._depth(e["y"])
+                if abs(sh[0] - e["x"]) < 80 * k and abs(sh[1] - (e["y"] - 18 * k)) < 30 * k:
+                    e["hp"] -= 1
+                    if sh in m["shots"]:
+                        m["shots"].remove(sh)
+                    if e["hp"] <= 0:
+                        m["enemies"].remove(e)
+                        m["kills"] += 1
+                        m["puffs"].append((e["x"], e["y"] - 20, now))
+                    break
+        for sh in list(m["enemy_shots"]):
+            if abs(sh[0] - m["x"]) < 170 and abs(sh[1] - (m["y"] - 50)) < 50:
+                m["enemy_shots"].remove(sh)
+                m["hp"] -= 10
+                m["hurt_until"] = now + 250
+                m["puffs"].append((sh[0], sh[1], now))
+        m["enemies"] = [e for e in m["enemies"] if -200 < e["x"] < U.W + 200]
+        m["shots"] = [s for s in m["shots"] if -20 < s[0] < U.W + 20 and self.HORIZON - 40 < s[1] < U.H]
+        m["enemy_shots"] = [s for s in m["enemy_shots"] if -20 < s[0] < U.W + 20 and s[1] < U.H + 20]
+
+    def _depth(self, y):
+        """Boats further away (higher up) are drawn smaller."""
+        return 0.45 + 0.6 * (y - self.HORIZON) / 300
+
+    def shell(self, target=None):
+        m, now = self.m, pygame.time.get_ticks()
+        if now - m["last_shot"] < 260:
+            return
+        m["last_shot"] = now
+        tx, ty = target or pygame.mouse.get_pos()
+        gx, gy = m["x"] + 60, m["y"] - 120
+        ang = math.atan2(ty - gy, tx - gx)
+        m["shots"].append([gx, gy, math.cos(ang) * 13, math.sin(ang) * 13])
+
+    def draw_naval(self, mouse):
+        U = _ui()
+        s, m = self.screen, self.m
+        scenery.grad(s, (0, 0, U.W, self.HORIZON), (110, 150, 205), (225, 205, 180))
+        scenery.grad(s, (0, self.HORIZON, U.W, U.H - self.HORIZON), (70, 140, 190), (20, 60, 110))
+        for i in range(60):
+            y = self.HORIZON + 6 + (i * 37) % (U.H - self.HORIZON)
+            x = (i * 151 + m["dist"] * (0.3 + y / 900)) % (U.W + 40) - 20
+            scenery.alpha_rect(s, (255, 255, 255, 50), (x, y, 14 + y / 30, 3), 2)
+        for e in sorted(m["enemies"], key=lambda e: e["y"]):
+            scenery.boat_side(s, "gunboat", (e["x"], e["y"]), self._depth(e["y"]) * 1.4, enemy=True,
+                              facing=1 if e["v"] > 0 else -1)
+        for sh in m["enemy_shots"]:
+            pygame.draw.circle(s, (240, 90, 50), (sh[0], sh[1]), 6)
+        for sh in m["shots"]:
+            pygame.draw.circle(s, (255, 230, 120), (sh[0], sh[1]), 5)
+        self._puffs()
+        jig = math.sin(self.ticks / 25) * 4 if self.ticks < m["hurt_until"] else 0
+        scenery.boat_side(s, "warship", (m["x"] + jig, m["y"]), 0.95)
+        mx, my = mouse
+        pygame.draw.circle(s, (255, 255, 255), (mx, my), 14, 2)
+        pygame.draw.line(s, (255, 255, 255), (mx - 20, my), (mx + 20, my), 2)
+        self._mission_hud("")
+        h = U.F(14, False).render("A / D to steer · aim the deck guns with the mouse · click or hold to fire",
+                                  True, U.TEXT)
+        r = h.get_rect(center=(U.W // 2, U.H - 12))
+        scenery.alpha_rect(s, (0, 0, 0, 150), r.inflate(20, 6), 8)
+        s.blit(h, r)
+
+    def click_naval(self, pos):
+        self.shell(pos)
+
+    def key_naval(self, e):
+        pass
+
+    # ================================================================ Port Genitopia pop-ups
+    def navy_popup(self, key, spot):
+        U = _ui()
+        gs = self.gs
+        works = lambda: [o for o in self.job_options("navy") if o.label.startswith("Work")]  # noqa: E731
+        if key == "navy_recruit":
+            opts = self.job_options("navy")
+            if military.in_navy(gs):
+                orders = gs.deploy_orders_day > 0
+                opts.insert(0, U.Option("REPORT FOR DEPLOYMENT" if orders else "Volunteer for deployment",
+                                        f"3 missions · ${military.DEPLOY_PAY[gs.job]} + medals" if not orders
+                                        else "Your ship sails now", self.start_deployment))
+            info = []
+            if military.in_navy(gs):
+                br = military.branch(gs)
+                nxt = military.next_rank(gs)
+                info.append(f"Rank: {military.rank_title(gs)} ({gs.service.get(br, 0)} service pts"
+                            + (f", {nxt[1]} for {nxt[0]})" if nxt else ", top rank!)"))
+            else:
+                info.append("Enlist as a sailor, or with any college degree become an officer: navy pilot, "
+                            "submarine captain or warship captain.")
+            return U.Popup("Navy recruiting office", opts + self.chat_option(spot), text="  ·  ".join(info))
+        if key == "helm":
+            opts = works() if gs.job in ("ship_captain", "sailor") else []
+            opts.append(U.Option("Gunnery drill", "Practice the warship battle", lambda: self.start_mission("naval", True)))
+            return U.Popup("Ship's helm", opts + self.chat_option(spot))
+        if key == "periscope":
+            opts = works() if gs.job == "sub_captain" else []
+            opts.append(U.Option("Torpedo drill", "Practice the submarine battle",
+                                 lambda: self.start_mission("submarine", True)))
+            return U.Popup("Submarine periscope", opts)
+        opts = works() if gs.job == "navy_pilot" else []
+        opts.append(U.Option("Carrier strike drill", "Practice the carrier dogfight",
+                             lambda: self.start_mission("carrier", True)))
+        if gs.job != "navy_pilot":
+            opts.append(U.Option("Flight simulator", "Free practice", lambda: self.start_shift("flight")))
+        return U.Popup("Carrier jet", opts)
 
 
 def BUILDING_OUTSIDE(key):

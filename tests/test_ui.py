@@ -779,3 +779,20 @@ def test_job_game_inputs():
     i = app.jg["opts"].index(app.jg["total"])
     app.jg_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1 + i))
     assert app.jg["score"] == 1
+
+
+def test_town_has_walkers_and_stadium_crowds_render():
+    app = new_app()
+    assert len(app.folk()) > 10
+    spot = app.folk_spots()[0]
+    app.me.x, app.me.y = spot.zone.center
+    app.popup = app.folk_popup(int(spot.key[5:]))
+    app.choose(0)
+    app.frame([])
+    app.batting_bg("game")
+    app.warp("ballpark")
+    app.frame([])
+    gs = app.gs
+    gs.job, gs.medals = "soldier", ["Bronze Star", "Bronze Star"]
+    app.warp("town", (400, 760))
+    app.frame([])

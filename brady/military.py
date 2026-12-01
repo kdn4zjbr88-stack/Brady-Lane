@@ -151,11 +151,26 @@ def new_day(gs) -> None:
         gs.say(f"DEPLOYMENT ORDERS: the {ENEMY} are threatening Genitopia. Report to {base_name(gs)} by tomorrow!")
 
 
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
 def award(gs, medal: str) -> None:
     gs.medals.append(medal)
     add_service(gs, 3)
     gs.fame = min(30, gs.fame + 3)
-    gs.say(f"You were awarded the {medal}!")
+    n = gs.medals.count(medal)
+    gs.say(f"You were awarded the {medal}!" + (f" That's your {_ordinal(n)} one: another star on the ribbon."
+                                                 if n > 1 else ""))
+
+
+def medal_counts(gs) -> list[tuple[str, int]]:
+    """Each medal you hold and how many times you've earned it, in order of precedence."""
+    return [(m, gs.medals.count(m)) for m in MEDALS if m in gs.medals]
+
+
+def medal_summary(gs) -> str:
+    return ", ".join(f"{m} x{n}" if n > 1 else m for m, n in medal_counts(gs))
 
 
 def resolve_mission(gs, perf: float, hp_left: float) -> str:
@@ -233,7 +248,8 @@ def end_deployment(gs) -> None:
 
 
 def medal_charm(gs) -> int:
-    return sum(MEDALS[m][1] for m in set(gs.medals))
+    """Full charm for each kind of medal, plus a little for every repeat award."""
+    return sum(MEDALS[m][1] + min(n - 1, 4) for m, n in medal_counts(gs))
 
 
 # ---- ranks and promotions -----------------------------------------------------------

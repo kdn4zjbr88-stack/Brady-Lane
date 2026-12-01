@@ -383,7 +383,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             fx_, fy_, fr_ = FOUNTAIN
             spots.append(Hotspot("fountain", pygame.Rect(fx_ - fr_ - 50, fy_ - fr_ - 40, 2 * fr_ + 100, 2 * fr_ + 80),
                                  "Fountain"))
-            return spots + self.life_spots() + [Hotspot(f"door:{b.key}", b.door_zone, b.name) for b in BUILDINGS]
+            return (spots + self.life_spots() + [Hotspot(f"door:{b.key}", b.door_zone, b.name) for b in BUILDINGS]
+                    + self.folk_spots())
         spots = ROOMS[self.room].spots(self.gs.upgrades)
         spots = [Hotspot(f"talk:{n.key}", pygame.Rect(n.pos[0] - 55, n.pos[1] - 50, 110, 90), n.name)
                  for n in npcs.npcs_in(self.room, self.gs) if n.key in ("coach", "brick")] + spots
@@ -897,6 +898,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             elif b.key == "ballpark":
                 sub = f"Game tonight vs the {baseball.opponent(gs)}!" if baseball.is_game_day(gs) else f"Ballers {baseball.record(gs)}"
             return Popup(b.name, [Option("Go inside", sub, lambda: self.warp(b.key))])
+        if key.startswith("folk:"):
+            return self.folk_popup(int(key[5:]))
         if key.startswith("bus:"):
             return self.bus_popup(int(key[4:]))
         if key == "pier":
@@ -992,7 +995,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 opts.insert(0, Option("REPORT FOR DEPLOYMENT" if orders else "Volunteer for deployment",
                                       "3 combat missions · $300 + medals" if not orders else "Your unit ships out now",
                                       self.start_deployment))
-            medals = sorted(set(gs.medals))
+            medals = military.medal_summary(gs)
             info = []
             if military.branch(gs):
                 br = military.branch(gs)
@@ -1000,7 +1003,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 info.append(f"Rank: {military.rank_title(gs)} ({gs.service.get(br, 0)} service pts"
                             + (f", {nxt[1]} for {nxt[0]})" if nxt else ", top rank!)"))
             if medals:
-                info.append("Medals: " + ", ".join(medals))
+                info.append("Medals: " + medals)
             return Popup("Fort Genitopia recruiting", opts + self.chat_option(spot), text="  ·  ".join(info))
         if key == "range":
             if gs.job == "soldier":
@@ -1957,13 +1960,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             night = mode == "game"
             scenery.grad(bg, (0, 0, W, 170), (40, 30, 80) if night else (120, 180, 235),
                          (230, 120, 110) if night else (200, 225, 245))
-            rng = random.Random(5)
-            for row in range(5):                         # crowd in the stands
-                y = 70 + row * 18
-                scenery.grad(bg, (0, y, W, 18), (120, 125, 140), (90, 95, 110))
-                for x in range(0, W, 9):
-                    c = rng.choice([(240, 200, 160), (120, 80, 50), (200, 60, 80), (60, 110, 200), (250, 250, 250), (250, 210, 80)])
-                    pygame.draw.circle(bg, c, (x + rng.randint(-2, 2), y + 6), 4)
+            stands = scenery.crowd_surface(("ballpark", night), (W, 125), 5, 0.17, (120, 125, 140), (90, 95, 110),
+                                           (60, 110, 200))
+            bg.blit(stands, (0, 38))
             scenery.grad(bg, (0, 160, W, 40), (40, 100, 60), (30, 80, 50))
             for i, ad in enumerate(["GENITOPIA", "BEAN'S DINER", "WRAP IT UP!", "SCREW & NAIL", "CLUB VELVET"]):
                 t = scenery.font(14).render(ad, True, (240, 240, 220))

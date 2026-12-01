@@ -8,8 +8,8 @@ import random
 
 import pygame
 
-from . import actions, body, food, scenery, transport
-from .art import shade
+from . import actions, body, food, scenery, townsfolk, transport
+from .art import draw_character, shade
 from .world import BAIT_SHACK, BUILDINGS, BUS_STOPS, PIER, ROOMS
 
 RIDE_MS = 1700
@@ -484,8 +484,36 @@ class LifeMixin:
             d -= L
         return pts[0][0], pts[0][1], 0
 
+    def folk(self):
+        if not hasattr(self, "_folk"):
+            self._folk = townsfolk.make_townsfolk()
+        return [(i, w) for i, w in enumerate(self._folk) if townsfolk.out_now(w, self.gs)]
+
+    def folk_spots(self):
+        U = _ui()
+        out = []
+        for i, w in self.folk():
+            x, y = townsfolk.position(w, self.ticks)
+            out.append(U.Hotspot(f"folk:{i}", pygame.Rect(x - 30, y - 30, 60, 50), w.name))
+        return out
+
+    def folk_popup(self, i):
+        U = _ui()
+        w = self._folk[i]
+        return U.Popup(w.name, [U.Option("Say hi", "A friendly local", self.do(townsfolk.greet, w))])
+
+    def town_folk(self, drawables, view, ox, oy):
+        s = self.screen
+        frame = int(self.ticks / 120) % 4
+        for i, w in self.folk():
+            x, y = townsfolk.position(w, self.ticks)
+            if view.collidepoint(x, y):
+                drawables.append((y, lambda w=w, x=x, y=y: draw_character(s, w.look, (x - ox, y - oy), 0.4,
+                                                                          ticks=self.ticks, frame=frame)))
+
     def town_vehicles(self, drawables, view, ox, oy):
         s = self.screen
+        self.town_folk(drawables, view, ox, oy)
         x, y, ang = self.bus_position()
         if view.collidepoint(x, y):
             drawables.append((y + 30, lambda: scenery.bus_top(s, (x - ox, y - oy), ang)))

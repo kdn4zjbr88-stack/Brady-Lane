@@ -68,10 +68,8 @@ class FootballMixin:
         team = football.TEAMS[league]
         home_c, away_c = team["colors"][1], (200, 40, 60)
         scenery.grad(s, (0, 0, U.W, U.H), (40, 45, 60), (20, 22, 30))
-        for row in range(4):                                          # crowd
-            for x in range(0, U.W, 10):
-                c = [(240, 200, 160), (120, 80, 50), home_c, (250, 250, 250)][(x // 10 + row) % 4]
-                pygame.draw.circle(s, c, (x + 5, 120 + row * 12), 4)
+        s.blit(scenery.crowd_surface(("bowl", league), (U.W, 80), 11, 0.12, (60, 64, 80), (40, 44, 58), home_c),
+               (0, 92))
         field = pygame.Rect(110, 175, U.W - 220, 400)
         scenery.paint_gridiron(s, field, home=home_c, away=away_c)
         ez = field.w // 12

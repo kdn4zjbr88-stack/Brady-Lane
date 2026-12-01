@@ -802,11 +802,7 @@ def paint_furniture(s, kind, r, rng):
     elif kind == "bleachers":
         for i in range(5):
             grad(s, (r.x, r.y + i * 28, r.w, 26), (200, 205, 212), (150, 155, 165), 4)
-        crowd = random.Random(9)
-        for _ in range(420):
-            x, y = crowd.randint(r.x + 6, r.right - 6), r.y + crowd.randint(0, 4) * 28 + 6
-            c = crowd.choice([(240, 200, 160), (120, 80, 50), (200, 60, 80), (60, 110, 200), (250, 250, 250)])
-            ball(s, c, (x, y), 6, steps=3)
+        crowd(s, pygame.Rect(r.x, r.y - 30, r.w, r.h + 10), r.x + r.y, 0.17, (60, 110, 200))
     elif kind == "scoreboard":
         grad(s, r, (30, 34, 40), (15, 18, 22), 8)
     elif kind == "dugout":
@@ -1799,3 +1795,44 @@ def home_exterior(owned: tuple):
     out = (ground, house)
     _cache[key] = out
     return out
+
+
+# ---- stadium crowds made of actual Genitopians ---------------------------------------------
+def crowd(surf, rect, seed, scale=0.15, team=None, rows=None):
+    """Fill `rect` with rows of little cheering citizens (back rows first, so front rows overlap them)."""
+    from .model import BODY_COLORS, HAIR_COLORS
+    rng = random.Random(seed)
+    accs = ["", "", "", "cap", "redcap", "sunglasses", "headband", "cowboyhat", "bow", "glasses"]
+    looks = [Character(rng.choice(("penis", "vagina")), f"fan{i}", rng.choice(list(BODY_COLORS)),
+                       rng.choice(list(HAIR_COLORS)), rng.choice(accs)) for i in range(30)]
+    h = 280 * scale
+    step_y = h * 0.42
+    step_x = 74 * scale
+    rows = rows or max(1, int((rect.h - h * 0.5) // step_y) + 1)
+    for r in range(rows):
+        y = rect.y + h * 0.75 + r * step_y
+        off = (r % 2) * step_x / 2
+        x = rect.x + off
+        while x < rect.right:
+            if rng.random() < 0.9:                  # a few empty seats
+                look = rng.choice(looks)
+                draw_character(surf, look, (x + rng.uniform(-3, 3), y), scale, mood=rng.choice((75, 95)),
+                               shadow=False, bob=False)
+                if team and rng.random() < 0.25:    # waving a team flag
+                    fx, fy = x + 8 * scale * 10, y - h * 0.9
+                    pygame.draw.line(surf, (70, 70, 70), (fx, fy), (fx, fy + h * 0.5), 2)
+                    pygame.draw.rect(surf, team, (fx, fy, h * 0.3, h * 0.2))
+            x += step_x
+
+
+def crowd_surface(key, size, seed, scale, bg_top, bg_bottom, team=None):
+    """A cached strip of bleachers full of fans (used by the live game screens)."""
+    ck = ("crowdsurf", key)
+    if ck not in _cache:
+        s = pygame.Surface(size)
+        grad(s, (0, 0, *size), bg_top, bg_bottom)
+        for i in range(0, size[1], int(280 * scale * 0.42)):
+            alpha_rect(s, (255, 255, 255, 18), (0, i, size[0], 4))
+        crowd(s, pygame.Rect(0, -int(280 * scale * 0.35), size[0], size[1] + 20), seed, scale, team)
+        _cache[ck] = s
+    return _cache[ck]

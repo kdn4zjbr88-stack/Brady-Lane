@@ -1123,3 +1123,33 @@ def test_fisherman_job():
     money = gs.money
     assert jobs.work(gs, 0.9) is None and gs.money > money
     assert all(j.minigame for j in jobs.JOBS.values())    # every job has an activity
+
+
+def test_repeat_medals_are_counted():
+    from brady import military
+    gs = GameState(rng=random.Random(20))
+    gs.job = "sailor"
+    for _ in range(3):
+        military.award(gs, "Bronze Star")
+    military.award(gs, "Navy Cross")
+    assert gs.medals.count("Bronze Star") == 3
+    assert "Bronze Star x3" in military.medal_summary(gs)
+    assert "3rd" in gs.log[-2]
+    single = military.MEDALS["Bronze Star"][1] + military.MEDALS["Navy Cross"][1]
+    assert military.medal_charm(gs) == single + 2
+
+
+def test_townsfolk_walk_the_sidewalks():
+    from brady import townsfolk
+    folk = townsfolk.make_townsfolk()
+    assert len(folk) == townsfolk.COUNT
+    for w in folk:
+        a, b = townsfolk.position(w, 0), townsfolk.position(w, 20000)
+        assert a != b
+        x, y = b
+        assert y in townsfolk.YS or x in townsfolk.XS
+    gs = GameState(rng=random.Random(21))
+    gs.slot = 3
+    assert 0 < sum(townsfolk.out_now(w, gs) for w in folk) < len(folk)
+    townsfolk.greet(gs, folk[0])
+    assert folk[0].name in gs.log[-1]

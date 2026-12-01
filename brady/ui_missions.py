@@ -726,11 +726,11 @@ class MissionsMixin:
         m["dist"] += 1
         if fire:
             self.flak()
-        if now >= m["next_enemy"] and len(m["enemies"]) < 5:
+        if now >= m["next_enemy"] and len(m["enemies"]) < 4:
             side = rng.choice((-1, 1))
-            m["enemies"].append({"x": -100 if side > 0 else U.W + 100, "y": rng.randint(70, 200), "vx": side * 3.2,
+            m["enemies"].append({"x": -100 if side > 0 else U.W + 100, "y": rng.randint(70, 200), "vx": side * 2.4,
                                  "vy": 0.0, "dropped": False})
-            m["next_enemy"] = now + rng.randint(900, 1600)
+            m["next_enemy"] = now + rng.randint(1300, 2200)
         for e in m["enemies"]:
             if not e["dropped"] and abs(e["x"] - m["x"]) < 260:
                 e["vy"] = 2.2                         # start the dive
@@ -745,24 +745,28 @@ class MissionsMixin:
             sh[0] += sh[2]
             sh[1] += sh[3]
         for sh in list(m["shots"]):                   # shells burst where you aimed
-            if math.hypot(sh[0] - sh[4], sh[1] - sh[5]) < 16 or sh[1] < 0:
+            if math.hypot(sh[0] - sh[4], sh[1] - sh[5]) < 22 or sh[1] < 0:
                 m["shots"].remove(sh)
                 m["bursts"].append((sh[0], sh[1], now))
                 for e in list(m["enemies"]):
-                    if math.hypot(e["x"] - sh[0], e["y"] - sh[1]) < 60:
+                    if math.hypot(e["x"] - sh[0], e["y"] - sh[1]) < 80:
                         m["enemies"].remove(e)
                         m["kills"] += 1
                         m["puffs"].append((e["x"], e["y"], now))
+                for b in list(m["bombs"]):                 # flak can knock bombs out of the sky
+                    if math.hypot(b[0] - sh[0], b[1] - sh[1]) < 60:
+                        m["bombs"].remove(b)
+                        m["puffs"].append((b[0], b[1], now))
         m["bursts"] = [b for b in m["bursts"] if now - b[2] < 400]
         for b in list(m["bombs"]):
-            b[3] += 0.18
+            b[3] += 0.12
             b[0] += b[2]
             b[1] += b[3]
             if b[1] > m["y"] - 60:
                 m["bombs"].remove(b)
                 m["puffs"].append((b[0], b[1], now))
-                if abs(b[0] - m["x"]) < 170:
-                    m["hp"] -= 12
+                if abs(b[0] - m["x"]) < 120:
+                    m["hp"] -= 8
                     m["hurt_until"] = now + 300
 
     def flak(self, target=None):
@@ -773,7 +777,7 @@ class MissionsMixin:
         tx, ty = target or pygame.mouse.get_pos()
         gx, gy = m["x"] + 40, m["y"] - 120
         ang = math.atan2(ty - gy, tx - gx)
-        m["shots"].append([gx, gy, math.cos(ang) * 16, math.sin(ang) * 16, tx, ty])
+        m["shots"].append([gx, gy, math.cos(ang) * 22, math.sin(ang) * 22, tx, ty])
 
     def _sea_view(self):
         U = _ui()
@@ -819,12 +823,12 @@ class MissionsMixin:
         U = _ui()
         m, rng = self.m, self.m["rng"]
         m["x"], m["y"] = 300, U.H - 80
-        pts = [(760, 260), (880, 230), (1010, 250), (1140, 225), (820, 340), (960, 330), (1100, 345)]
+        pts = [(780, 260), (930, 235), (1100, 240), (840, 340), (990, 330), (1140, 345)]
         m["bunkers"] = [{"x": x, "y": y, "hp": 2, "phase": rng.uniform(0, 4000), "next_shot": 0} for x, y in pts]
         m["shells"] = []
 
     def _bunker_open(self, b, now):
-        return ((now + b["phase"]) % 4000) < 1800
+        return ((now + b["phase"]) % 4000) < 2600
 
     def update_shore(self):
         U = _ui()
@@ -839,8 +843,8 @@ class MissionsMixin:
         for b in m["bunkers"]:
             if b["hp"] > 0 and self._bunker_open(b, now) and now >= b["next_shot"]:
                 ang = math.atan2(m["y"] - 60 - b["y"], m["x"] - b["x"]) + rng.uniform(-0.08, 0.08)
-                m["enemy_shots"].append([b["x"], b["y"], math.cos(ang) * 6, math.sin(ang) * 6])
-                b["next_shot"] = now + rng.randint(1500, 2600)
+                m["enemy_shots"].append([b["x"], b["y"], math.cos(ang) * 4, math.sin(ang) * 4])
+                b["next_shot"] = now + rng.randint(2600, 3800)
         for sh in m["enemy_shots"]:
             sh[0] += sh[2]
             sh[1] += sh[3]
@@ -848,7 +852,7 @@ class MissionsMixin:
         for sh in list(m["enemy_shots"]):
             if abs(sh[0] - m["x"]) < 170 and abs(sh[1] - (m["y"] - 50)) < 50:
                 m["enemy_shots"].remove(sh)
-                m["hp"] -= 9
+                m["hp"] -= 6
                 m["hurt_until"] = now + 250
                 m["puffs"].append((sh[0], sh[1], now))
         for sh in list(m["shells"]):
@@ -857,7 +861,7 @@ class MissionsMixin:
                 m["shells"].remove(sh)
                 m["puffs"].append((sh["tx"], sh["ty"], now))
                 for b in m["bunkers"]:
-                    if b["hp"] > 0 and math.hypot(b["x"] - sh["tx"], b["y"] - sh["ty"]) < 45:
+                    if b["hp"] > 0 and math.hypot(b["x"] - sh["tx"], b["y"] - sh["ty"]) < 60:
                         if self._bunker_open(b, now):
                             b["hp"] -= 1
                             if b["hp"] <= 0:
@@ -868,13 +872,13 @@ class MissionsMixin:
 
     def shell_arc(self, target=None):
         m, now = self.m, pygame.time.get_ticks()
-        if now - m["last_shot"] < 500:
+        if now - m["last_shot"] < 380:
             return
         m["last_shot"] = now
         tx, ty = target or pygame.mouse.get_pos()
         sx, sy = m["x"] + 60, m["y"] - 120
         m["shells"].append({"sx": sx, "sy": sy, "tx": tx, "ty": ty, "t0": now,
-                            "dur": 500 + math.hypot(tx - sx, ty - sy) * 0.6})
+                            "dur": 350 + math.hypot(tx - sx, ty - sy) * 0.4})
 
     def draw_shore(self, mouse):
         U = _ui()

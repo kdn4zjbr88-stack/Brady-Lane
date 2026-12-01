@@ -475,13 +475,16 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
     pen.s.set_clip(None)
     pen.rrect((40, 36, 30), x, y_bot - 3, half_w * 2, 6, 2)                                      # belt
     from .military import MEDALS
-    shown = [m for m in MEDALS if m in medals][:6]
+    counts = dict(medals)
+    shown = [m for m in MEDALS if m in counts][:9]
     for i, m in enumerate(shown):
         cols = MEDALS[m][0]
         rx = x + half_w * 0.25 + (i % 3) * 11
         ry = y_top + 9 + (i // 3) * 7
         for j, c in enumerate(cols):
             pen.rrect(c, rx - 4 + j * 8 / len(cols), ry, 8 / len(cols) + 0.5, 5, 0)
+        for k in range(min(counts[m] - 1, 3)):            # a little gold star for every repeat award
+            pen.circle((250, 215, 80), rx - 2.6 + k * 2.6, ry, 1.2)
     if shown:
         pen.blob((230, 190, 70), x + half_w * 0.35, y_top + 26, 9, 9, steps=4, light=1.4)
     if rank:
@@ -614,13 +617,14 @@ def draw_character(surf, look: Character, feet, scale=1.0, mood=70, energy=80, h
                    uniform="", medals=(), rank=None, tattoos=(), pubes=None):
     """Draw a mascot standing with its feet at `feet`. frame: -1 idle, 0-3 walk cycle."""
     tattoos, pubes = tuple(tattoos), tuple(pubes) if pubes else None
+    medal_key = tuple(sorted((m, list(medals).count(m)) for m in set(medals))) if uniform else ()
     scale = round(scale, 2)
     mb, tired = _mood_bucket(mood), energy < 25
     key = ("c", look.kind, look.body_color, look.hair_color, look.accessory, look.name,
-           scale, mb, tired, belly, frame, tuple(sorted(piercings)), fat, muscle, uniform, tuple(sorted(set(medals))),
+           scale, mb, tired, belly, frame, tuple(sorted(piercings)), fat, muscle, uniform, medal_key,
            rank, tattoos, pubes)
     sprite = _scaled(key, lambda k: _paint_character(look, k, mb, tired, belly, frame, piercings, fat, muscle,
-                                                     uniform, tuple(sorted(set(medals))), rank, tattoos, pubes), scale)
+                                                     uniform, medal_key, rank, tattoos, pubes), scale)
     x, y = feet
     if shadow:
         draw_shadow(surf, feet, 120 * scale)

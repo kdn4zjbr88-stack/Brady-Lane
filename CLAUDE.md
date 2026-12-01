@@ -40,6 +40,10 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `body.py` tattoos (Ink & Steel tattoo chair, max 4, partner's-name tattoo, laser removal; drawn by art `_tattoo`)
   and pube styling at Short & Curlies barber (styles grow out, bush after 14 days, dye, rhinestones; art `_pubes`).
   During deployments `gs.on_deployment` slows stat decay (meals/rest provided).
+- `townsfolk.py` 30 ambient citizens walking sidewalk loops (clock-driven positions, "Say hi" hotspots, fewer at
+  night). `scenery.crowd/crowd_surface` draw stadium stands as rows of little citizens.
+- Medals: duplicates are kept in gs.medals; `military.medal_counts/medal_summary` ("Bronze Star x3"), repeat awards
+  add gold stars on uniform ribbons and +1 charm each.
 - `cycle.py` menstrual cycle · `bills.py` weekly bills · `pets.py` · `shops.py` (boutique accessories, gym)
 - `baseball.py` Ballers + watchable GameSim · `football.py` college/pro teams, sim, kicking · `casino.py` slots,
   blackjack, roulette, sportsbook · `stocks.py` market · `events.py` random town events · `upgrades.py` house upgrades
@@ -86,6 +90,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 14. Deployments no longer drain all energy, tattoos, pube barber shop (Short & Curlies).
 15. Deployments count toward military pensions, Delta Force & Navy SEALs (earned; realistic missions), fisherman
     job, and a mini-game activity for every job.
+16. Sailor/warship missions retuned (hard but possible: fewer/slower enemy shots, bigger hit areas, shore bunkers open
+    longer), repeat medals shown, townsfolk walking around, stadium crowds drawn as citizens.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

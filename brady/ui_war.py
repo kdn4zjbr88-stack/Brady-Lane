@@ -15,9 +15,9 @@ from .model import Character
 
 MISSION_SECONDS = 60
 RAIDER = Character("penis", "Raider", "Tan", "Brown", "raider")
-KILL_TARGET = {"combat": 14, "dogfight": 10, "carrier": 10, "submarine": 8, "naval": 12, "convoy": 14,
+KILL_TARGET = {"combat": 14, "dogfight": 10, "carrier": 10, "submarine": 8, "naval": 9, "convoy": 14,
                "rescue": 4, "bombing": 10, "seastrike": 10, "intercept": 12, "landing": 3, "stealth": 100,
-               "subhunt": 12, "antiair": 14, "shore": 7, "hvt": 2, "cqb": 15, "halo": 3, "vbss": 15,
+               "subhunt": 12, "antiair": 10, "shore": 6, "hvt": 2, "cqb": 15, "halo": 3, "vbss": 15,
                "limpet": 3, "beachraid": 2}
 OBJECTIVE = {"combat": "Raiders down", "dogfight": "Jets downed", "carrier": "Jets downed", "submarine": "Ships sunk",
              "naval": "Boats sunk", "convoy": "Raiders stopped", "rescue": "Hostages rescued",
@@ -31,7 +31,7 @@ BRIEF = {
     "dogfight": "Take down at least 10 enemy jets. Watch your six.",
     "carrier": "Catapult off the carrier and down 10 Raider jets over the bay.",
     "submarine": "Stay deep, dodge depth charges and torpedo 8 Raider ships and subs.",
-    "naval": "Steer with A/D, aim the guns with the mouse and sink 12 Raider gunboats.",
+    "naval": "Steer with A/D, aim the guns with the mouse and sink 9 Raider gunboats. Their shells are slow: dodge!",
     "convoy": "Keep the supply truck alive: stop the Raiders before they reach it.",
     "rescue": "Reach the 4 hostages, then lead them back to the helicopter.",
     "bombing": "Fly low and drop bombs (SPACE) on 10 ground targets. Dodge the flak.",
@@ -40,8 +40,8 @@ BRIEF = {
     "landing": "Land on the pitching carrier deck 3 times. Follow the glide path.",
     "stealth": "Sneak through the minefield. Go slow when the sonar pings, or they'll hear you.",
     "subhunt": "Hunt down the Raider sub 'Black Snake'. Watch for its torpedo spreads.",
-    "antiair": "Dive bombers incoming! Aim the flak guns at the sky and protect your ship.",
-    "shore": "Shell the island fortress. Bunkers can only be hit while their doors are open.",
+    "antiair": "Dive bombers incoming! Down 10 of them. You can shoot their bombs out of the sky too.",
+    "shore": "Shell the island fortress: 6 bunkers. They only take damage while their doors are open (orange).",
     "hvt": "Night raid. Night vision on. Slip past or drop the guards, grab the target ALIVE and get him to the helo.",
     "cqb": "Hostage rescue. Clear room by room: shoot the armed Raiders, NEVER the hostages.",
     "halo": "High-altitude jump. Steer through the dark, pop your chute low and land on the drop zone. 3 jumps.",
@@ -163,9 +163,9 @@ class WarMixin:
         s.blit(U.F(36).render(title, True, col), (x, box.y + 40))
         for i, ln in enumerate(lines):
             s.blit(U.F(19, False).render(ln, True, U.TEXT), (x, box.y + 110 + i * 34))
-        medals = sorted(set(gs.medals))
-        if medals:
-            s.blit(U.F(15).render("Your medals: " + ", ".join(medals), True, U.MUTED), (x, box.bottom - 90))
+        if gs.medals:
+            for i, ln in enumerate(U.wrap("Your medals: " + military.medal_summary(gs), U.F(15), 500)[:2]):
+                s.blit(U.F(15).render(ln, True, U.MUTED), (x, box.bottom - 110 + i * 20))
         self.deploy_btn = U.Button((x, box.bottom - 60, 240, 50), btn, color=(150, 55, 70) if title.startswith("KILLED")
                                    else (80, 110, 60))
         self.deploy_btn.draw(s, mouse)
@@ -608,28 +608,28 @@ class WarMixin:
         m, now, rng = self.m, pygame.time.get_ticks(), self.m["rng"]
         keys = pygame.key.get_pressed()
         dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
-        m["x"] = max(220, min(U.W - 220, m["x"] + dx * 4))
+        m["x"] = max(220, min(U.W - 220, m["x"] + dx * 6))
         m["dist"] += 1
         if keys[pygame.K_SPACE] or pygame.mouse.get_pressed()[0]:
             self.shell()
-        if now >= m["next_enemy"] and len(m["enemies"]) < 6:
+        if now >= m["next_enemy"] and len(m["enemies"]) < 4:
             side = rng.choice((-1, 1))
             m["enemies"].append({"x": -120 if side > 0 else U.W + 120, "y": rng.randint(self.HORIZON + 30, 470),
-                                 "v": side * rng.uniform(1.0, 2.4), "hp": 2, "next_shot": now + rng.randint(1000, 2000)})
-            m["next_enemy"] = now + rng.randint(900, 1700)
+                                 "v": side * rng.uniform(1.0, 2.4), "hp": 2, "next_shot": now + rng.randint(1800, 3000)})
+            m["next_enemy"] = now + rng.randint(1300, 2200)
         for e in m["enemies"]:
             e["x"] += e["v"]
             if now >= e["next_shot"] and 0 < e["x"] < U.W:
                 ang = math.atan2(m["y"] - 60 - e["y"], m["x"] - e["x"]) + rng.uniform(-0.12, 0.12)
-                m["enemy_shots"].append([e["x"], e["y"] - 20, math.cos(ang) * 5, math.sin(ang) * 5])
-                e["next_shot"] = now + rng.randint(1600, 2800)
+                m["enemy_shots"].append([e["x"], e["y"] - 20, math.cos(ang) * 3.6, math.sin(ang) * 3.6])
+                e["next_shot"] = now + rng.randint(2600, 3800)
         for sh in m["shots"] + m["enemy_shots"]:
             sh[0] += sh[2]
             sh[1] += sh[3]
         for sh in list(m["shots"]):
             for e in list(m["enemies"]):
                 k = self._depth(e["y"])
-                if abs(sh[0] - e["x"]) < 80 * k and abs(sh[1] - (e["y"] - 18 * k)) < 30 * k:
+                if abs(sh[0] - e["x"]) < 100 * k and abs(sh[1] - (e["y"] - 18 * k)) < 42 * k:
                     e["hp"] -= 1
                     if sh in m["shots"]:
                         m["shots"].remove(sh)
@@ -639,9 +639,9 @@ class WarMixin:
                         m["puffs"].append((e["x"], e["y"] - 20, now))
                     break
         for sh in list(m["enemy_shots"]):
-            if abs(sh[0] - m["x"]) < 170 and abs(sh[1] - (m["y"] - 50)) < 50:
+            if abs(sh[0] - m["x"]) < 130 and abs(sh[1] - (m["y"] - 50)) < 45:
                 m["enemy_shots"].remove(sh)
-                m["hp"] -= 10
+                m["hp"] -= 7
                 m["hurt_until"] = now + 250
                 m["puffs"].append((sh[0], sh[1], now))
         m["enemies"] = [e for e in m["enemies"] if -200 < e["x"] < U.W + 200]
@@ -660,7 +660,7 @@ class WarMixin:
         tx, ty = target or pygame.mouse.get_pos()
         gx, gy = m["x"] + 60, m["y"] - 120
         ang = math.atan2(ty - gy, tx - gx)
-        m["shots"].append([gx, gy, math.cos(ang) * 13, math.sin(ang) * 13])
+        m["shots"].append([gx, gy, math.cos(ang) * 18, math.sin(ang) * 18])
 
     def draw_naval(self, mouse):
         U = _ui()
@@ -718,6 +718,8 @@ class WarMixin:
             else:
                 info.append("Enlist as a sailor, or with any college degree become an officer: navy pilot, "
                             "submarine captain or warship captain.")
+            if gs.medals:
+                info.append("Medals: " + military.medal_summary(gs))
             return U.Popup("Navy recruiting office", opts + self.chat_option(spot), text="  ·  ".join(info))
         if key == "helm":
             opts = works() if gs.job in ("ship_captain", "sailor") else []

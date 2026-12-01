@@ -56,6 +56,8 @@ JOBS = {
                        {"energy": -14, "mood": 4, "hygiene": -6}, "Your own sub", degree="any"),
     "ship_captain": Job("ship_captain", "Warship captain", "navy", 135, (0, 1), 0,
                         {"energy": -14, "mood": 5}, "Command a destroyer", degree="any"),
+    "barber": Job("barber", "Pube barber", "barber", 55, (0, 1, 2), 25,
+                  {"energy": -12, "mood": 3, "hygiene": -4}, "Free styling for yourself + tips"),
     "cashier": Job("cashier", "Grocery cashier", "grocery", 45, (0, 1, 2), 0,
                    {"energy": -12, "mood": -2}, "Take home a free meal kit"),
     "salesman": Job("salesman", "Car salesperson", "dealer", 60, (0, 1), 40,
@@ -212,6 +214,10 @@ def work(gs, performance: float | None = None) -> str | None:
     elif job.key == "broker":
         from .stocks import give_tip
         extra = " " + give_tip(gs)
+    elif job.key == "barber":
+        tips = gs.rng.choice([0, 5, 10, 15, 25])
+        pay += tips
+        extra = f" (incl. ${tips} in tips)" if tips else " (a customer asked for a 'surprise me'. You obliged.)"
     elif job.key == "cashier":
         gs.pantry["kit"] = gs.pantry.get("kit", 0) + 1
         extra = " +1 free meal kit."

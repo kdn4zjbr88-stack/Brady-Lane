@@ -141,6 +141,8 @@ def start_deployment(gs) -> str | None:
         return "Only soldiers, pilots and the Navy get deployed."
     gs.deploy_orders_day = 0
     gs.mission_scores = []
+    gs.on_deployment = True
+    gs.adjust(energy=20, fullness=20, hydration=30)       # a hot meal and a night's sleep before shipping out
     how = {"sub_captain": "Your submarine slips out of Port Genitopia and dives",
            "ship_captain": "Your destroyer steams out of Genitopia Bay",
            "sailor": "Your warship steams out of Genitopia Bay",
@@ -151,6 +153,7 @@ def start_deployment(gs) -> str | None:
 
 def end_deployment(gs) -> None:
     scores = getattr(gs, "mission_scores", [])
+    gs.on_deployment = False
     gs.deployments += 1
     pay = DEPLOY_PAY.get(gs.job, DEPLOYMENT_PAY)
     gs.money += pay

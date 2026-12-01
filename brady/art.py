@@ -109,6 +109,92 @@ def _hair(pen, col, cx, cy, width, height, seed, density=1.0):
                 pen.stroke(c, [(x, y), (x + math.cos(a) * 5, y + math.sin(a) * 5)], 1.2)
 
 
+def _heart_pts(rng, n, w, h):
+    out = []
+    while len(out) < n:
+        x, y = rng.uniform(-1.2, 1.2), rng.uniform(-1.1, 1.3)
+        if (x * x + y * y - 1) ** 3 - x * x * y ** 3 < 0:
+            out.append((x * w / 2.4, -y * h / 2.4))
+    return out
+
+
+def _pubes(pen, style, col, cx, cy, width, height, seed):
+    """The mascot's curly hair, styled at Short & Curlies. style = (shape, dye rgb or None, gems)."""
+    shape, dye, gems = style or ("natural", None, False)
+    col = dye or col
+    if shape == "smooth":
+        pen.alpha_ellipse((255, 255, 255, 45), cx, cy, width * 0.6, height * 0.5)
+    elif shape in ("heart", "bolt"):
+        rng = random.Random(seed)
+        if shape == "heart":
+            pts = _heart_pts(rng, 140, width * 0.9, height * 2.2)
+        else:
+            zig = [(-0.3, -1.0), (0.25, -0.15), (-0.15, 0.0), (0.3, 1.0)]
+            pts = []
+            for (x0, y0), (x1, y1) in zip(zig, zig[1:]):
+                for _ in range(45):
+                    t = rng.random()
+                    pts.append(((x0 + (x1 - x0) * t) * width * 0.5 + rng.uniform(-4, 4),
+                                (y0 + (y1 - y0) * t) * height * 0.9 + rng.uniform(-3, 3)))
+        for x, y in pts:
+            pen.circle(shade(col, rng.uniform(0.75, 1.15)), cx + x, cy + y, rng.uniform(1.8, 3.0))
+    else:
+        w, h, d = {"bush": (1.3, 1.9, 1.5), "trim": (0.85, 0.6, 0.8), "strip": (0.22, 1.4, 1.6)}.get(shape, (1, 1, 1))
+        _hair(pen, col, cx, cy, width * w, height * h, seed, d)
+    if gems:
+        rng = random.Random(seed + 1)
+        for _ in range(9):
+            x, y = cx + rng.uniform(-width * 0.35, width * 0.35), cy + rng.uniform(-height * 0.4, height * 0.4)
+            c = rng.choice([(255, 255, 255), (180, 230, 255), (255, 180, 230), (255, 240, 150)])
+            pen.poly(c, [(x, y - 4), (x + 3, y), (x, y + 4), (x - 3, y)])
+
+
+INK = (40, 46, 70)
+
+
+def _tattoo(pen, design, x, y, skin):
+    """A small tattoo painted on the skin (slightly translucent so it sits in the skin)."""
+    ink = mix(INK, skin, 0.15)
+    red = mix((200, 40, 60), skin, 0.15)
+    if design == "Heart" or design.startswith("Name:"):
+        for side in (-1, 1):
+            pen.circle(red, x + side * 5, y - 3, 6)
+        pen.poly(red, [(x - 10.5, y - 1), (x + 10.5, y - 1), (x, y + 11)])
+        if design.startswith("Name:"):
+            pen.rrect(ink, x, y + 13, 30, 7, 2)
+            t = pygame.font.Font(None, max(8, int(9 * pen.k))).render(design[5:9].upper(), True, (240, 235, 225))
+            pen.s.blit(t, t.get_rect(center=pen.p(x, y + 13)))
+    elif design == "Rose":
+        pen.stroke(mix((50, 120, 60), skin, 0.2), [(x, y + 2), (x - 2, y + 16)], 2)
+        pen.blob(red, x, y - 3, 16, 14, steps=5, light=1.2)
+        pen.circle(shade(red, 0.7), x, y - 4, 3)
+    elif design == "Anchor":
+        pen.stroke(ink, [(x, y - 10), (x, y + 10)], 2.4)
+        pen.stroke(ink, [(x - 8, y + 4), (x - 5, y + 10), (x, y + 12), (x + 5, y + 10), (x + 8, y + 4)], 2.2)
+        pen.stroke(ink, [(x - 5, y - 4), (x + 5, y - 4)], 2.2)
+        pen.circle(ink, x, y - 12, 2.5)
+    elif design == "Star":
+        pts = [(x + math.cos(math.pi / 2 + k * math.pi / 5) * (10 if k % 2 == 0 else 4.2),
+                y - math.sin(math.pi / 2 + k * math.pi / 5) * (10 if k % 2 == 0 else 4.2)) for k in range(10)]
+        pen.poly(mix((60, 90, 170), skin, 0.15), pts)
+    elif design == "Butterfly":
+        for side in (-1, 1):
+            pen.blob(mix((90, 150, 220), skin, 0.15), x + side * 7, y - 4, 13, 12, steps=5)
+            pen.blob(mix((220, 120, 190), skin, 0.15), x + side * 6, y + 6, 9, 8, steps=4)
+        pen.rrect(ink, x, y, 3, 16, 1)
+    elif design == "Skull":
+        pen.blob(mix((235, 232, 225), skin, 0.25), x, y - 2, 18, 16, steps=6)
+        pen.rrect(mix((235, 232, 225), skin, 0.25), x, y + 7, 10, 6, 2)
+        for side in (-1, 1):
+            pen.circle(ink, x + side * 4, y - 2, 2.8)
+    elif design == "Lightning":
+        pen.poly(mix((245, 200, 60), skin, 0.15), [(x + 2, y - 12), (x - 6, y + 1), (x - 1, y + 1), (x - 3, y + 12),
+                                                   (x + 6, y - 2), (x + 1, y - 2)])
+    else:  # tribal band and anything else
+        for i in range(3):
+            pen.stroke(ink, [(x - 14 + i * 9, y + 6), (x - 9 + i * 9, y - 6), (x - 4 + i * 9, y + 6)], 2.6)
+
+
 def _leg_pose(frame, side):
     if frame < 0:
         return 0.0, 0.0
@@ -386,7 +472,7 @@ UNIFORM_HATS = {"soldier": "army", "pilot": "pilothelmet", "navypilot": "navyhel
 
 
 def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, fat=0, muscle=0,
-                     uniform="", medals=(), rank=None):
+                     uniform="", medals=(), rank=None, tattoos=(), pubes=None):
     w, h = CANVAS
     surf = pygame.Surface((round(w * k), round(h * k)), pygame.SRCALPHA)
     pen = Pen(surf, k)
@@ -404,8 +490,11 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, f
         _legs(pen, skin, 22 + fat * 2, -64, frame, thick=thick)
         for side in (-1, 1):
             pen.blob(shade(skin, 0.92), side * 34 * wide, -84, 82 * wide, 76 * wide)
-        _hair(pen, hair, 0, -110, 120 * wide, 26, seed)
+        shaped = pubes is not None and pubes[0] in ("strip", "heart", "bolt")
+        _pubes(pen, ("trim", pubes[1], False) if shaped else pubes, hair, 0, -110, 120 * wide, 26, seed)
         pen.capsule(skin, 0, -150, sw, 168)
+        if shaped:                                         # the fancy shapes sit in front, at the base
+            _pubes(pen, pubes, hair, 0, -84, 56, 13, seed)
         if fat >= 2:                                       # a little pot belly
             pen.blob(shade(skin, 1.02), 0, -106, sw + 8 * (fat - 1), 44 + 8 * fat, steps=12, light=1.12)
         if muscle >= 2:
@@ -415,6 +504,8 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, f
         pen.blob(tip, 0, -228, 96 * (1 + 0.07 * fat), 78)
         pen.alpha_ellipse((255, 255, 255, 40), -6, -250, 40, 14)
         fx, fy = 0, -150
+        for design, (tx, ty) in zip(tattoos, ((-24, -100), (24, -100), (-36 * wide, -78), (36 * wide, -78))):
+            _tattoo(pen, design, tx, ty, skin)
         if uniform:
             _uniform(pen, uniform, 0, -116, -76, sw / 2 + 2, medals, seed, rank)
         _face(pen, skin, hair, fx, fy, mood, tired)
@@ -432,7 +523,7 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, f
         pen.blob(skin, 0, -162, bw, 222)
         if muscle >= 2:
             _veins(pen, skin, 0, -150, -80, bw / 2 + 10, muscle)
-        _hair(pen, hair, 0, -262, 118, 30, seed)
+        _pubes(pen, pubes, hair, 0, -262, 118, 30, seed)
         if belly:
             bump_w, bump_h = 118 + belly * 22, 92 + belly * 18
             pen.blob(shade(skin, 1.03), 0, -118, bump_w, bump_h, steps=16, light=1.22)
@@ -445,6 +536,9 @@ def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, f
         pen.ellipse(shade(pink, 0.62), 0, lab_cy + lab_h * 0.05, lab_w * 0.22, lab_h * 0.78)
         pen.alpha_ellipse((255, 255, 255, 50), -lab_w * 0.18, lab_cy - lab_h * 0.25, lab_w * 0.2, lab_h * 0.3)
         fx, fy = 0, -210
+        for design, (tx, ty) in zip(tattoos, ((-bw / 2 + 34, -150), (bw / 2 - 34, -150), (-bw / 2 + 40, -104),
+                                              (bw / 2 - 40, -104))):
+            _tattoo(pen, design, tx, ty, skin)
         if uniform:
             _uniform(pen, uniform, 0, -178, -142, bw / 2 - 16, medals, seed, rank)
         _face(pen, skin, hair, fx, fy, mood, tired)
@@ -496,15 +590,16 @@ def draw_shadow(surf, feet, w):
 
 def draw_character(surf, look: Character, feet, scale=1.0, mood=70, energy=80, hygiene=80,
                    infected=False, ticks=0, piercings=(), belly=0, frame=-1, shadow=True, bob=True, fat=0, muscle=0,
-                   uniform="", medals=(), rank=None):
+                   uniform="", medals=(), rank=None, tattoos=(), pubes=None):
     """Draw a mascot standing with its feet at `feet`. frame: -1 idle, 0-3 walk cycle."""
+    tattoos, pubes = tuple(tattoos), tuple(pubes) if pubes else None
     scale = round(scale, 2)
     mb, tired = _mood_bucket(mood), energy < 25
     key = ("c", look.kind, look.body_color, look.hair_color, look.accessory, look.name,
            scale, mb, tired, belly, frame, tuple(sorted(piercings)), fat, muscle, uniform, tuple(sorted(set(medals))),
-           rank)
+           rank, tattoos, pubes)
     sprite = _scaled(key, lambda k: _paint_character(look, k, mb, tired, belly, frame, piercings, fat, muscle,
-                                                     uniform, tuple(sorted(set(medals))), rank), scale)
+                                                     uniform, tuple(sorted(set(medals))), rank, tattoos, pubes), scale)
     x, y = feet
     if shadow:
         draw_shadow(surf, feet, 120 * scale)

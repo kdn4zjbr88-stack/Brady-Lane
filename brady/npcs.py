@@ -592,6 +592,18 @@ NPCS += [
               ("Nice melons", "\"Thank you, I grow them myself.\"", fx(mood=3), 4),
               ("I'll take two", "\"Two melons for the {job}! Coming right up.\"")),
         ]),
+    Npc("sue", "Curly Sue", "Owner of Short & Curlies", Character("vagina", "Curly Sue", "Brown", "Red", "headband"),
+        "barber", (570, 330), 38, daily=[
+            L("Welcome to Short & Curlies! We do trims, strips, hearts, bolts, waxing, dye and bedazzling. No judgement.",
+              ("What's popular?", "\"The heart. Always the heart. Date-night bestseller.\"", None, 4),
+              ("Just browsing", "\"Browse away, hon. Everybody's got a jungle somewhere.\"")),
+            L("Honey, a little grooming goes a long way. Charm, confidence, fewer things stuck in it...",
+              ("Fair point", "\"I'm a professional.\"", None, 4),
+              ("I like it wild", "\"Then let it ROAM. I respect a free spirit.\"")),
+            L("It's {weekday}! Rhinestones are half off. Kidding, they're full price. But they sparkle.",
+              ("Bedazzle me", "\"That's the spirit!\"", fx(mood=3), 5),
+              ("Sparkle where??", "\"You know where.\"")),
+        ], sti_risk=0.07),
     Npc("rick", "Slick Rick", "Salesman at Stiff Ride Motors", Character("penis", "Slick Rick", "Beige", "Brown", "goldchain"),
         "dealer", (670, 162), 41, daily=[
             L("What's it gonna take to put you in a Stallion GT TODAY? Besides $38,000. And good credit.",

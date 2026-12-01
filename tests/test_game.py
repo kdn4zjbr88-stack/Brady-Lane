@@ -1032,3 +1032,55 @@ def test_each_mission_in_a_deployment_is_different():
         kinds = [military.mission_kind(gs, i) for i in range(military.MISSIONS_PER_DEPLOYMENT)]
         assert len(set(kinds)) == 3 and kinds == plan
         assert all(military.mission_name(gs, i) for i in range(3))
+
+
+# ---- deployments keep you rested, tattoos, the pube barber ---------------------------------
+def test_deployment_does_not_drain_all_energy():
+    from brady import jobs, military
+    gs = GameState(rng=random.Random(14))
+    jobs.apply(gs, "soldier")
+    gs.energy = 60
+    military.start_deployment(gs)
+    for _ in range(3):                                     # 3 missions, a day in the field each
+        military.resolve_mission(gs, 0.7, 80)
+        gs.adjust(energy=-8, hygiene=-20, fullness=-4)
+        gs.advance(4)
+    assert gs.energy >= 40 and gs.fullness > 30 and not gs.game_over
+    military.end_deployment(gs)
+    assert not gs.on_deployment
+
+
+def test_tattoos_charm_limit_and_removal():
+    from brady import body, relationships
+    gs = GameState(rng=random.Random(15))
+    gs.money = 2000
+    charm = gs.charm
+    assert body.get_tattoo(gs, "Partner's name")           # no partner to name
+    assert body.get_tattoo(gs, "Rose") is None
+    assert gs.tattoos == ["Rose"] and gs.charm > charm and gs.piercing_heal
+    relationships._set_partner(gs, partner())
+    h = gs.rel_health
+    assert body.get_tattoo(gs, "Partner's name") is None and gs.rel_health > h
+    assert gs.tattoos[-1] == "Name:Sam"
+    body.get_tattoo(gs, "Skull")
+    body.get_tattoo(gs, "Star")
+    assert body.get_tattoo(gs, "Heart")                    # out of skin
+    assert body.remove_tattoo(gs) is None and len(gs.tattoos) == 3
+
+
+def test_pube_barber_styles_grow_out():
+    from brady import body
+    gs = GameState(rng=random.Random(16))
+    gs.money = 500
+    charm = gs.charm
+    assert body.style(gs, "heart") is None and gs.pube_style == "heart"
+    assert body.dye(gs, "Pink") is None and body.bedazzle(gs) is None
+    assert gs.charm > charm and body.look(gs)[1] == body.DYES["Pink"] and body.look(gs)[2]
+    gs.day += body.STYLES["heart"][2]
+    body.new_day(gs)
+    assert gs.pube_style == "natural" and not gs.pube_gems
+    gs.day += body.BUSH_AFTER
+    body.new_day(gs)
+    assert gs.pube_style == "bush"
+    assert body.style(gs, "smooth") is None
+    assert body.dye(gs, "Blue")                            # nothing left to dye

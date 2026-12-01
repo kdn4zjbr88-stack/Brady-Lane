@@ -93,7 +93,7 @@ class WarMixin:
         dep["perf"], dep["hp"] = perf, hp
         dep["outcome"] = military.resolve_mission(gs, perf, hp)
         if dep["outcome"] != "kia":
-            gs.adjust(energy=-25, hygiene=-30, fullness=-10)
+            gs.adjust(energy=-8, hygiene=-20, fullness=-4)    # tiring, but you get rest between missions
             gs.exercise(4, 3)
             gs.advance(4)                          # a day in the field
         dep["new_medals"] = gs.medals[dep["medals_before"]:]

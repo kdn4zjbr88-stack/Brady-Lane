@@ -711,3 +711,28 @@ def test_exterior_and_partner_menus():
     assert gs.talk_day == gs.day
     app.phone_open, app.phone_tab = True, "texts"
     app.frame([])
+
+
+def test_tattoo_chair_and_barber_shop():
+    app = new_app()
+    gs = app.gs
+    gs.money = 1000
+    app.warp("studio")
+    stand_on(app, "tattoo")
+    app.choose(0)                    # get a tattoo -> design list
+    app.choose(0)                    # heart
+    assert gs.tattoos == ["Heart"]
+    app.frame([])
+    app.popup = None                 # walking away closes the menu
+    stand_on(app, "exit")
+    app.choose(0)
+    stand_on(app, "door:barber")
+    app.choose(0)
+    assert app.room == "barber"
+    stand_on(app, "barber")
+    app.choose(0)                    # styles
+    labels = [o.label for o in app.popup.options]
+    app.choose(labels.index("Heart shape"))
+    assert gs.pube_style == "heart"
+    app.warp("town", (2440, 1820))
+    app.frame([])

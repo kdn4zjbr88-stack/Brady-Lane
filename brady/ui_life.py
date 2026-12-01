@@ -8,7 +8,7 @@ import random
 
 import pygame
 
-from . import actions, food, scenery, transport
+from . import actions, body, food, scenery, transport
 from .art import shade
 from .world import BAIT_SHACK, BUILDINGS, BUS_STOPS, PIER, ROOMS
 
@@ -385,7 +385,8 @@ class LifeMixin:
             pygame.draw.rect(s, (110, 80, 55), (px, 400, 18, 320))
         from .art import draw_character
         draw_character(s, gs.character, (250, 380), 0.55, gs.mood, gs.energy, ticks=self.ticks, fat=gs.fat_level,
-                       muscle=gs.muscle_level, piercings=gs.piercings)
+                       muscle=gs.muscle_level, piercings=gs.piercings, tattoos=gs.tattoos,
+                       pubes=body.look(gs))
         tip = (330, 170)
         pygame.draw.line(s, (90, 60, 40), (270, 300), tip, 5)
         bob_x, bob_y = 760, 330

@@ -10,7 +10,7 @@ from typing import Callable
 
 import pygame
 
-from . import (actions, baseball, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
+from . import (actions, baseball, body, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
                scenery, shops, stocks, texting, university, upgrades)
 from .art import draw_baby, draw_character, draw_pet, shade
 from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, GAME_LENGTH_DAYS, HAIR_COLORS,
@@ -876,7 +876,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 return Popup(b.name, [Option("Closed", "Opens in the evening", None)])
             if b.key == "club" and gs.baby_with_you:
                 return Popup(b.name, [Option("Bouncer: \"No babies!\"", "Leave the baby in the crib at home", None)])
-            if b.key in ("office", "diner", "pharmacy", "studio", "hardware", "grocery", "dealer") and gs.time_name == "Night":
+            if b.key in ("office", "diner", "pharmacy", "studio", "hardware", "grocery", "dealer",
+                         "barber") and gs.time_name == "Night":
                 return Popup(b.name, [Option("Closed", "Come back in the morning", None)])
             if b.key == "casino" and gs.slot == 0:
                 return Popup(b.name, [Option("Closed", "Opens in the afternoon", None)])
@@ -1093,6 +1094,42 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 Option("Outside the house", f"Paint, garden, fence, pool, garage... ({n_out}/{len(upgrades.EXTERIOR)} owned)",
                        catalog("Exterior upgrades", upgrades.EXTERIOR)),
             ] + self.chat_option(spot))
+        if key == "tattoo":
+            def chooser(title):
+                def run():
+                    opts = []
+                    for name, (price, charm, blurb) in body.TATTOOS.items():
+                        opts.append(Option(name, f"${body.tattoo_price(gs, name)} · +{charm} charm · {blurb}",
+                                           self.do(body.get_tattoo, name)))
+                    self.paged(title, opts, text=f"You have {len(gs.tattoos)}/{body.MAX_TATTOOS} tattoos.")
+                return run
+            have = ", ".join(body.tattoo_label(t) for t in gs.tattoos) or "none yet"
+            opts = [Option("Get a tattoo", f"{len(gs.tattoos)}/{body.MAX_TATTOOS} · discounted if you work here",
+                           chooser("Pick a design") if len(gs.tattoos) < body.MAX_TATTOOS else None),
+                    Option("Laser removal", f"${body.REMOVAL_PRICE} · removes your newest tattoo",
+                           self.do(body.remove_tattoo) if gs.tattoos else None)]
+            return Popup("Tattoo chair", opts + self.job_options("studio"), text=f"Your ink: {have}")
+        if key == "barber":
+            now_style = body.STYLE_NAMES.get(gs.pube_style, "Natural")
+            extras = (f" · dyed {gs.pube_dye.lower()}" if gs.pube_dye else "") + (" · bedazzled" if gs.pube_gems else "")
+            free = gs.job == "barber"
+
+            def styles():
+                self.paged("Pick a style", [
+                    Option(body.STYLE_NAMES[k], ("Free" if free or not p else f"${p}") + f" · {'+' if c >= 0 else ''}{c} charm"
+                           + (f" · lasts {d} days" if d else "") + f" · {b}", self.do(body.style, k))
+                    for k, (p, c, d, b) in body.STYLES.items() if k != "bush"], text=f"Right now: {now_style}{extras}")
+
+            def dyes():
+                self.paged("Dye job", [Option(c, "Free" if free else f"${body.DYE_PRICE} · +3 charm · lasts {body.DYE_DAYS} days",
+                                              self.do(body.dye, c)) for c in body.DYES]
+                           + [Option("Back to natural color", "Free", self.do(body.dye, ""))])
+            return Popup("Short & Curlies", [
+                Option("Get a style", "Trim, landing strip, heart, lightning bolt, full wax...", styles),
+                Option("Dye job", "Pink, blue, green, purple, platinum", dyes),
+                Option("Bedazzle", ("Free" if free else f"${body.GEMS_PRICE}") + f" · +4 charm · rhinestones for {body.GEMS_DAYS} days",
+                       self.do(body.bedazzle)),
+                *self.job_options("barber"), *self.chat_option(spot)], text=f"Your look: {now_style}{extras}")
         if key == "pool":
             return Popup("Backyard pool", [Option("Swim some laps", "+Fitness, +Mood" + (" · moonlight swim together"
                                                                                        if gs.living_together else ""),
@@ -1268,7 +1305,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         person(gs.character, self.me.x, self.me.y, self.me.frame, mood=gs.mood, energy=gs.energy,
                hygiene=gs.hygiene, infected=gs.infection is not None, piercings=gs.piercings, belly=gs.belly_stage,
                fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
-               rank=military.insignia(gs))
+               rank=military.insignia(gs), tattoos=gs.tattoos, pubes=body.look(gs))
         b = gs.baby
         if b and not gs.baby_needs_setup:
             if not b.in_crib:
@@ -1982,7 +2019,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         zone = pygame.Rect(self.PLATE[0] - 60, self.PLATE[1] - 150, 120, 110)
         scenery.alpha_rect(s, (255, 255, 255, 18), zone, 6)
         draw_character(s, gs.character, (OX + 400, 715), 0.95, gs.mood, gs.energy, gs.hygiene, ticks=self.ticks,
-                       piercings=gs.piercings, belly=gs.belly_stage, fat=gs.fat_level, muscle=gs.muscle_level)
+                       piercings=gs.piercings, belly=gs.belly_stage, fat=gs.fat_level, muscle=gs.muscle_level,
+                       tattoos=gs.tattoos, pubes=body.look(gs))
         pivot = (OX + 452, 560)
         swing_k = min(1.0, (now - self.swing_t0) / 160) if self.swing_t0 else 0
         self.draw_bat(pivot, -2.2 + swing_k * 2.9)
@@ -2029,7 +2067,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         draw_character(self.screen, gs.character, (W // 2 - (40 if gs.baby else 0), 420), 0.8, gs.mood, gs.energy,
                        gs.hygiene, gs.infection is not None, self.ticks, gs.piercings, gs.belly_stage,
                        fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
-               rank=military.insignia(gs))
+               rank=military.insignia(gs), tattoos=gs.tattoos, pubes=body.look(gs))
         if gs.baby:
             draw_baby(self.screen, gs.baby, (W // 2 + 90, 420), 1.0, self.ticks)
         lines = [

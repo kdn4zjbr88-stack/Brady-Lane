@@ -35,6 +35,9 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   anniversaries, neglect, breakup/divorce at 0. Phone "Love" tab (key "texts") + home partner menu.
 - `npcs.py` residents, daily/topical dialogue, gossip, romance (flirt/date/invite), decliners (Granny, Dr. Ova, Boss,
   Reverend, Professor). `texting.py` partner texts. `university.py` majors/quizzes/degrees.
+- `body.py` tattoos (Ink & Steel tattoo chair, max 4, partner's-name tattoo, laser removal; drawn by art `_tattoo`)
+  and pube styling at Short & Curlies barber (styles grow out, bush after 14 days, dye, rhinestones; art `_pubes`).
+  During deployments `gs.on_deployment` slows stat decay (meals/rest provided).
 - `cycle.py` menstrual cycle · `bills.py` weekly bills · `pets.py` · `shops.py` (boutique accessories, gym)
 - `baseball.py` Ballers + watchable GameSim · `football.py` college/pro teams, sim, kicking · `casino.py` slots,
   blackjack, roulette, sportsbook · `stocks.py` market · `events.py` random town events · `upgrades.py` house upgrades
@@ -75,6 +78,7 @@ Owner plays on a Mac via the browser link; keep everything playable there.
     (sailor; officers with any degree: navy pilot / submarine captain / warship captain, each with its own deployment).
 13. More realistic jets, every mission a different activity, job pensions, house exterior upgrades, bigger partner
     role with relationship health.
+14. Deployments no longer drain all energy, tattoos, pube barber shop (Short & Curlies).
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

@@ -135,6 +135,8 @@ BUILDINGS = [
              (230, 80, 140)),
     Building("chapel", "Genitopia Chapel", Rect(2840, 1880, 320, 380), (248, 246, 240), (120, 90, 160), "top"),
     Building("gym", "Pump House Gym", Rect(3200, 1880, 260, 300), (85, 85, 95), (210, 60, 50), "top"),
+    Building("barber", "Short & Curlies", Rect(2300, 1880, 280, 250), (240, 232, 236), (40, 60, 120), "top",
+             (220, 60, 70)),
     Building("grocery", "Meat & Two Veg", Rect(160, 3612, 440, 250), (235, 240, 225), (70, 150, 70), "top",
              (80, 170, 80)),
     Building("dealer", "Stiff Ride Motors", Rect(700, 3612, 460, 250), (210, 215, 225), (200, 40, 50), "top",
@@ -146,7 +148,7 @@ BUILDING_BY_KEY = {b.key: b for b in BUILDINGS}
 TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (2480, 260), (1140, 620), (2480, 640),
          (120, 1500), (700, 1460), (1150, 1120), (1420, 1560), (1920, 1580), (2520, 1580),
          (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1640, 2380),
-         (2460, 1960), (2440, 2380), (1180, 2300), (3460, 160), (100, 3640), (640, 3800), (3100, 3650), (3300, 3760),
+         (2440, 2380), (1180, 2300), (3460, 160), (100, 3640), (640, 3800), (3100, 3650), (3300, 3760),
          (3450, 3620), (1980, 3560), (100, 3200), (2860, 690), (3440, 690), (2860, 1500),
          (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420), (120, 2800), (120, 3200), (2800, 2800)]
 FOUNTAIN = (1660, 1500, 70)       # x, y, radius
@@ -279,13 +281,26 @@ def _clinic():
 
 
 def _studio():
-    chair = Rect(350, 210, 100, 110)
+    chair, ink = Rect(200, 210, 100, 110), Rect(520, 210, 100, 110)
     return Room("studio", "Ink & Steel", (800, 560), "dark", (60, 58, 66), (400, 450), [
         Furniture(chair, "piercechair"),
+        Furniture(ink, "tattoochair"),
         F(60, 40, 220, 50, "display"),
-        F(520, 40, 220, 50, "display"),
+        F(520, 40, 220, 50, "flashsheet", solid=False),
         F(60, 330, 40, 160, "shelf"),
-    ], [_spot("studio", chair, "Piercing chair", npc="pierce")])
+    ], [_spot("studio", chair, "Piercing chair", 45, npc="pierce"), _spot("tattoo", ink, "Tattoo chair", 45)])
+
+
+def _barber():
+    chairs = [Rect(150, 200, 100, 110), Rect(400, 200, 100, 110), Rect(650, 200, 100, 110)]
+    return Room("barber", "Short & Curlies", (900, 620), "barber", (235, 225, 230), (450, 560), [
+        F(120, 20, 660, 40, "mirrorwall", solid=False),
+        *[Furniture(c, "barberchair") for c in chairs],
+        F(40, 400, 160, 70, "stylechart", solid=False),
+        F(700, 420, 150, 60, "bench"),
+        F(60, 540, 44, 44, "plant"),
+        F(400, 560, 40, 40, "barberpole"),
+    ], [_spot("barber", chairs[1], "Barber chair", 55, npc="sue")])
 
 
 def _apartment():
@@ -487,7 +502,7 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy())}
+    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy(), _barber())}
 for _room in ROOMS.values():
     w, h = _room.size
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

@@ -259,6 +259,14 @@ class GameState:
     bait: int = 0
     fish_caught: int = 0
     # pensions: shifts worked at each employer over the whole game
+    on_deployment: bool = False
+    tattoos: list = field(default_factory=list)  # tattoo designs, in the order you got them
+    pube_style: str = "natural"                 # see body.STYLES
+    pube_dye: str = ""
+    pube_gems: bool = False
+    pube_day: int = 0                           # day it was last styled
+    pube_dye_day: int = 0
+    pube_gems_day: int = 0
     tenure: dict = field(default_factory=dict)
     pension_forfeit: list = field(default_factory=list)
     pension_paid: int = 0
@@ -354,6 +362,8 @@ class GameState:
             c += CARS[self.car].charm
         from .upgrades import curb_appeal
         c += curb_appeal(self)
+        from .body import body_charm
+        c += body_charm(self)
         if self.wearing:
             from .shops import ACCESSORIES
             c += ACCESSORIES[self.wearing][1]
@@ -396,7 +406,7 @@ class GameState:
             who = "Craving" if self.is_carrier else f"{self.conception.partner} craves"
             out.append(f"{who}: {self.craving}")
         if self.piercing_heal:
-            out.append("New piercing healing")
+            out.append("Fresh ink / piercing healing")
         from .cycle import phase
         if phase(self) == "period":
             out.append("On your period" + ("" if self.period_supplies else " (no supplies!)"))
@@ -442,7 +452,10 @@ class GameState:
         tired += max(0, self.fat_level - 1)
         if self.fat_level == 3:
             self.adjust(health=-1)
-        self.adjust(fullness=-6, hygiene=-4, energy=-4 - tired, hydration=-5)
+        if self.on_deployment:      # the military feeds you, waters you and gives you a cot between missions
+            self.adjust(fullness=-1, hygiene=-3, energy=-1, hydration=-1)
+        else:
+            self.adjust(fullness=-6, hygiene=-4, energy=-4 - tired, hydration=-5)
         if self.fullness < 15:
             self.adjust(health=-5, mood=-4)
         # going without food, water or sleep eventually kills you
@@ -466,7 +479,7 @@ class GameState:
             self.piercing_heal -= 1
             if self.hygiene < 40 and self.infection is None and self.rng.random() < 0.15:
                 self._infect("Infected piercing")
-                self.say("Your new piercing is red and throbbing. Not the fun kind.")
+                self.say("Your fresh ink/piercing is red and throbbing. Not the fun kind. (Shower more!)")
         if self.energy < 10:
             self.adjust(health=-3, mood=-4)
         if self.infection:
@@ -547,6 +560,8 @@ class GameState:
         pension_day(self)
         from .upgrades import exterior_day
         exterior_day(self)
+        from .body import new_day as body_new_day
+        body_new_day(self)
         self._pregnancy_day()
         self._check_end()
         if not self.game_over and self.day > GAME_LENGTH_DAYS:

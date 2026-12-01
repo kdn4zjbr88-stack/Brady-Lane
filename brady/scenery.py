@@ -300,6 +300,12 @@ def _building(s, b: Building, plain=False):
         pygame.draw.circle(s, (60, 60, 66), (roof_r.centerx, roof_r.centery - 20), 26, 3)
         pygame.draw.line(s, (40, 40, 44), (roof_r.centerx, roof_r.centery - 20), (roof_r.centerx, roof_r.centery - 38), 3)
         pygame.draw.line(s, (40, 40, 44), (roof_r.centerx, roof_r.centery - 20), (roof_r.centerx + 12, roof_r.centery - 20), 3)
+    if b.key == "barber":                       # spinning-stripe barber pole by the door (painted static)
+        d = _door_rect(b)
+        pole = pygame.Rect(d.right + 18, d.y + 4, 16, 60)
+        grad(s, pole, (250, 250, 250), (215, 215, 220), 8)
+        for y in range(pole.y, pole.bottom, 9):
+            pygame.draw.line(s, (220, 50, 60), (pole.x + 2, y), (pole.right - 2, y + 7), 3)
     if b.key == "chapel":                       # little bell tower with a heart on top
         tower = pygame.Rect(r.centerx - 30, roof_r.y - 6, 60, roof_r.h)
         grad(s, tower, (250, 248, 242), (210, 205, 195), 6)
@@ -514,6 +520,12 @@ def _floor(s, room: Room, rng):
         noise(s, (0, 0, w, h), (60, 63, 70), 0.15, w * h // 20, rng, (0.5, 1.2))
     elif kind == "deck":
         _deck_floor(s, w, h, rng)
+    elif kind == "barber":
+        size = 40
+        for y in range(0, h, size):
+            for x in range(0, w, size):
+                c = (245, 240, 242) if (x // size + y // size) % 2 == 0 else (60, 56, 66)
+                grad(s, (x + 1, y + 1, size - 2, size - 2), shade(c, 1.03), shade(c, 0.95))
     elif kind == "dark":
         s.fill((48, 46, 52))
         noise(s, (0, 0, w, h), (55, 52, 60), 0.12, w * h // 25, rng, (0.5, 1.3))
@@ -1474,6 +1486,49 @@ def paint_extra(s, kind, r, rng) -> bool:
         pygame.draw.arc(s, (70, 74, 82), (r.x + 6, r.centery - 10, r.w - 12, r.h // 2 + 6), math.pi, math.tau, 9)
         pygame.draw.line(s, (70, 74, 82), (cx - 24, r.y + 24), (cx + 24, r.y + 24), 7)
         pygame.draw.circle(s, (70, 74, 82), (cx, r.y + 8), 9, 4)
+    elif kind == "tattoochair":
+        paint_furniture(s, "piercechair", r, rng)
+        grad(s, (r.right - 6, r.y + 10, 30, 22), (60, 60, 66), (35, 35, 40), 4)               # ink machine tray
+        for i, c in enumerate(((220, 40, 60), (40, 46, 70), (60, 120, 200))):
+            pygame.draw.circle(s, c, (r.right + 2 + i * 8, r.y + 21), 3)
+    elif kind == "flashsheet":
+        grad(s, r, (245, 240, 225), (220, 212, 195), 4)
+        from .art import Pen, _tattoo                                                          # sample designs
+        designs = ("Heart", "Rose", "Anchor", "Skull", "Butterfly", "Star")
+        for i, d in enumerate(designs):
+            pen = Pen(s, 1)
+            pen.ox, pen.oy = r.x + 20 + i * (r.w - 30) / len(designs), r.centery
+            _tattoo(pen, d, 0, 0, (245, 240, 225))
+    elif kind == "barberchair":
+        alpha_ellipse(s, (0, 0, 0, 60), (r.x, r.bottom - 16, r.w, 20))
+        pygame.draw.rect(s, (190, 190, 196), (r.centerx - 8, r.y + 60, 16, r.h - 60))
+        grad(s, (r.x + 10, r.y + 30, r.w - 20, 50), (200, 50, 60), (150, 30, 40), 12)
+        grad(s, (r.x + 16, r.y, r.w - 32, 40), (210, 60, 70), (160, 36, 46), 12)
+        grad(s, (r.x, r.y + 40, 14, 34), (220, 220, 226), (170, 170, 176), 5)
+        grad(s, (r.right - 14, r.y + 40, 14, 34), (220, 220, 226), (170, 170, 176), 5)
+    elif kind == "stylechart":
+        grad(s, r, (250, 245, 248), (225, 215, 222), 6)
+        t = font(11).render("TODAY'S STYLES", True, (180, 40, 70))
+        s.blit(t, t.get_rect(center=(r.centerx, r.y + 10)))
+        for i, (shape, col) in enumerate((("tri", (90, 60, 40)), ("strip", (90, 60, 40)), ("heart", (220, 80, 140)),
+                                         ("bolt", (240, 190, 50)))):
+            cx, cy = r.x + 22 + i * 38, r.y + 42
+            if shape == "tri":
+                pygame.draw.polygon(s, col, [(cx - 12, cy - 10), (cx + 12, cy - 10), (cx, cy + 12)])
+            elif shape == "strip":
+                pygame.draw.rect(s, col, (cx - 4, cy - 12, 8, 24), border_radius=3)
+            elif shape == "heart":
+                pygame.draw.circle(s, col, (cx - 5, cy - 4), 7)
+                pygame.draw.circle(s, col, (cx + 5, cy - 4), 7)
+                pygame.draw.polygon(s, col, [(cx - 12, cy - 1), (cx + 12, cy - 1), (cx, cy + 12)])
+            else:
+                pygame.draw.polygon(s, col, [(cx + 3, cy - 13), (cx - 7, cy + 1), (cx, cy + 1), (cx - 3, cy + 13),
+                                             (cx + 7, cy - 2), (cx, cy - 2)])
+    elif kind == "barberpole":
+        grad(s, r, (250, 250, 250), (215, 215, 220), 10)
+        for y in range(r.y, r.bottom, 10):
+            pygame.draw.line(s, (220, 50, 60), (r.x + 4, y), (r.right - 4, y + 8), 4)
+            pygame.draw.line(s, (50, 80, 180), (r.x + 4, y + 5), (r.right - 4, y + 13), 2)
     elif kind == "lifering":
         pygame.draw.circle(s, (240, 240, 240), r.center, r.w // 2)
         for a in range(4):

@@ -22,6 +22,7 @@ from .ui_war import WarMixin
 from .ui_football import FootballMixin
 from .ui_life import LifeMixin
 from .ui_missions import MissionsMixin
+from .ui_jobs import JobGamesMixin
 from .world import BUILDING_BY_KEY, BUILDINGS, FOUNTAIN, ROOMS, TOWN_SIZE, Hotspot, town_solids
 
 W, H = 1280, 720          # 16:9 widescreen (matches the browser canvas, scales to fullscreen)
@@ -146,7 +147,7 @@ def panel(surf, rect, alpha=215, radius=16):
     scenery.alpha_rect(surf, (22, 18, 30, alpha), rect, radius)
 
 
-class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMixin):
+class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMixin, JobGamesMixin):
     PHONE = pygame.Rect(W - 400, 80, 360, 600)
 
     def __init__(self, seed=None):
@@ -570,9 +571,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             if gs.job == job.key:
                 hours = "/".join(("Morn", "Aft", "Eve", "Night")[s] for s in job.slots)
                 ok = gs.slot in job.slots
-                game = {"kitchen": " · cook the orders", "range": " · target practice",
-                        "flight": " · fly the mission"}.get(job.minigame, "")
-                title = f"{military.rank_title(gs)}, {job.title}" if job.key in military.RANKS else job.title
+                title = f"{military.rank_title(gs)}, {job.title}" if job.key in military.MILITARY_JOBS else job.title
                 out.append(Option(f"Work a shift (~${jobs.pay_for(gs)})", f"{title} · {hours} · {jobs.pension_status(gs)}",
                                   self.begin_shift if ok else None))
                 weekly = jobs.pension_for(gs, jobs.employer(job.key))
@@ -581,7 +580,10 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                                       self.do(jobs.retire)))
             else:
                 need = f" · needs charm {job.min_charm}" if job.min_charm else ""
-                if job.degree == "any":
+                if job.key in military.SPECIAL:
+                    miss = military.special_missing(gs, job.key)
+                    need = " · QUALIFIED!" if not miss else " · needs " + ", ".join(m.split(" (")[0] for m in miss)
+                elif job.degree == "any":
                     need = " · needs a degree" + (" (have one!)" if gs.degrees else "")
                 elif job.degree:
                     need = f" · needs {job.degree} degree" + (" (you have it!)" if job.degree in gs.degrees else "")
@@ -595,7 +597,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if err:
             return self.show_toast(err)
         game = jobs.JOBS[gs.job].minigame
-        if game:
+        if game.startswith("mission:"):
+            self.start_mission(game[8:], practice=True, shift=True)
+        elif game:
             self.start_shift(game)
         else:
             self.do(jobs.work)()

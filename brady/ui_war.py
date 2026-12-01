@@ -17,12 +17,15 @@ MISSION_SECONDS = 60
 RAIDER = Character("penis", "Raider", "Tan", "Brown", "raider")
 KILL_TARGET = {"combat": 14, "dogfight": 10, "carrier": 10, "submarine": 8, "naval": 12, "convoy": 14,
                "rescue": 4, "bombing": 10, "seastrike": 10, "intercept": 12, "landing": 3, "stealth": 100,
-               "subhunt": 12, "antiair": 14, "shore": 7}
+               "subhunt": 12, "antiair": 14, "shore": 7, "hvt": 2, "cqb": 15, "halo": 3, "vbss": 15,
+               "limpet": 3, "beachraid": 2}
 OBJECTIVE = {"combat": "Raiders down", "dogfight": "Jets downed", "carrier": "Jets downed", "submarine": "Ships sunk",
              "naval": "Boats sunk", "convoy": "Raiders stopped", "rescue": "Hostages rescued",
              "bombing": "Targets destroyed", "seastrike": "Ships hit", "intercept": "Points (bomber = 2)",
              "landing": "Traps", "stealth": "Distance %", "subhunt": "Hits on the Black Snake",
-             "antiair": "Planes downed", "shore": "Bunkers destroyed"}
+             "antiair": "Planes downed", "shore": "Bunkers destroyed", "hvt": "Objectives (capture, extract)",
+             "cqb": "Tangos down", "halo": "Jumps on target", "vbss": "Pirates down", "limpet": "Mines placed",
+             "beachraid": "Objectives (capture, extract)"}
 BRIEF = {
     "combat": "Take out at least 14 Raiders. Stay behind cover.",
     "dogfight": "Take down at least 10 enemy jets. Watch your six.",
@@ -39,6 +42,12 @@ BRIEF = {
     "subhunt": "Hunt down the Raider sub 'Black Snake'. Watch for its torpedo spreads.",
     "antiair": "Dive bombers incoming! Aim the flak guns at the sky and protect your ship.",
     "shore": "Shell the island fortress. Bunkers can only be hit while their doors are open.",
+    "hvt": "Night raid. Night vision on. Slip past or drop the guards, grab the target ALIVE and get him to the helo.",
+    "cqb": "Hostage rescue. Clear room by room: shoot the armed Raiders, NEVER the hostages.",
+    "halo": "High-altitude jump. Steer through the dark, pop your chute low and land on the drop zone. 3 jumps.",
+    "vbss": "Board the hijacked ship. Clear the decks: shoot armed pirates, spare the crew in orange.",
+    "limpet": "Combat swimmer. Stay out of the searchlights and fix a limpet mine to each of 3 hulls.",
+    "beachraid": "Swim in, cross the beach at night, capture the target and get back to the boat.",
 }
 
 
@@ -80,6 +89,14 @@ class WarMixin:
     def mission_done(self, perf, hp):
         gs = self.gs
         perf = max(0.0, min(1.0, perf))
+        if self.m.get("shift"):                     # a special forces training shift
+            from . import jobs
+            err = jobs.work(gs, perf)
+            if err:
+                self.show_toast(err)
+            self.scene = "world"
+            self.after_action()
+            return
         if self.m.get("practice"):
             gs.adjust(mood=4 + int(perf * 8), energy=-8)
             gs.say(f"Training drill done: {int(perf * 100)}%. " + ("The Admiral nods. High praise." if perf > 0.7
@@ -162,15 +179,16 @@ class WarMixin:
             self.deploy_continue()
 
     # ================================================================ missions (shared)
-    def start_mission(self, kind, practice=False):
+    def start_mission(self, kind, practice=False, shift=False):
         U = _ui()
         self.m = {"kind": kind, "t0": pygame.time.get_ticks(), "hp": 100.0, "kills": 0, "x": U.W / 2,
                   "y": U.H - 120 if kind == "combat" else U.H / 2, "vy": 0.0, "enemies": [], "shots": [],
                   "enemy_shots": [], "puffs": [], "next_enemy": 0, "last_shot": 0, "aim": (U.W / 2, 200),
-                  "rng": random.Random(self.gs.rng.random()), "hurt_until": 0, "dist": 0.0, "practice": practice}
+                  "rng": random.Random(self.gs.rng.random()), "hurt_until": 0, "dist": 0.0, "practice": practice,
+                  "shift": shift}
         if practice:
             self.popup = None
-            self.gs.mission_name_cache = "Training drill"
+            self.gs.mission_name_cache = "Training shift" if shift else "Training drill"
         if kind in ("dogfight", "carrier"):
             self.m["x"] = 220
         if kind == "submarine":

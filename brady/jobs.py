@@ -22,46 +22,53 @@ class Job:
 
 JOBS = {
     "office": Job("office", "Office assistant", "office", 60, (0, 1), 0,
-                  {"energy": -18, "mood": -6, "hygiene": -6}, "Steady pay"),
+                  {"energy": -18, "mood": -6, "hygiene": -6}, "Steady pay", minigame="filing"),
     "cook": Job("cook", "Line cook", "diner", 50, (0, 1, 2), 0,
                 {"energy": -16, "hygiene": -16, "fullness": 25}, "Free meal every shift", minigame="kitchen"),
     "clerk": Job("clerk", "Pharmacy clerk", "pharmacy", 55, (0, 1), 25,
-                 {"energy": -12, "mood": -3}, "A free condom every shift"),
+                 {"energy": -12, "mood": -3}, "A free condom every shift", minigame="pharmacy"),
     "apprentice": Job("apprentice", "Piercing apprentice", "studio", 40, (0, 1, 2), 30,
-                      {"energy": -10, "mood": 4}, "Piercings 50% off"),
+                      {"energy": -10, "mood": 4}, "Piercings 50% off", minigame="pierce"),
     "bartender": Job("bartender", "Bartender", "club", 40, (2, 3), 40,
-                     {"energy": -18, "mood": 3, "hygiene": -8}, "Tips + flirty customers"),
+                     {"energy": -18, "mood": 3, "hygiene": -8}, "Tips + flirty customers", minigame="pour"),
     "trainer": Job("trainer", "Personal trainer", "gym", 50, (0, 1, 2), 35,
-                   {"energy": -16, "hygiene": -14, "mood": 4}, "Free gym workouts"),
+                   {"energy": -16, "hygiene": -14, "mood": 4}, "Free gym workouts", minigame="reps"),
     "dealer": Job("dealer", "Card dealer", "casino", 55, (2, 3), 30,
-                  {"energy": -16, "mood": 2}, "Tips from big winners"),
+                  {"energy": -16, "mood": 2}, "Tips from big winners", minigame="count"),
     "concessions": Job("concessions", "Stadium concessions", "ballpark", 45, (0, 1, 2), 0,
-                       {"energy": -16, "hygiene": -10}, "Bonus pay on game days"),
+                       {"energy": -16, "hygiene": -10}, "Bonus pay on game days", minigame="hotdog"),
     "soldier": Job("soldier", "Soldier", "base", 70, (0, 1), 0,
                    {"energy": -22, "hygiene": -20, "mood": 2}, "Range practice builds muscle", minigame="range"),
     "pilot": Job("pilot", "Air Force pilot", "base", 130, (0, 1), 0,
                  {"energy": -16, "mood": 8}, "You fly a jet. Every day.", degree="Aviation", minigame="flight"),
     "broker": Job("broker", "Stockbroker", "exchange", 90, (0, 1), 40,
-                  {"energy": -14, "mood": -2, "hygiene": -4}, "A daily insider tip on Genitopia stocks"),
+                  {"energy": -14, "mood": -2, "hygiene": -4}, "A daily insider tip on Genitopia stocks", minigame="trade"),
     "manager": Job("manager", "Office manager", "office", 110, (0, 1), 0,
-                   {"energy": -14, "mood": -2}, "Corner office", degree="Business"),
+                   {"energy": -14, "mood": -2}, "Corner office", degree="Business", minigame="approve"),
     "nurse": Job("nurse", "Nurse", "clinic", 105, (0, 1, 2), 0,
-                 {"energy": -18, "hygiene": -8, "mood": 4}, "Free STI checkups", degree="Nursing"),
+                 {"energy": -18, "hygiene": -8, "mood": 4}, "Free STI checkups", degree="Nursing", minigame="triage"),
     # the Navy: anyone can enlist as a sailor; officers need a college degree (any major)
     "sailor": Job("sailor", "Sailor", "navy", 70, (0, 1), 0,
-                  {"energy": -20, "hygiene": -16, "mood": 2}, "See the world (from a boat)"),
+                  {"energy": -20, "hygiene": -16, "mood": 2}, "See the world (from a boat)", minigame="channel"),
     "navy_pilot": Job("navy_pilot", "Navy pilot", "navy", 140, (0, 1), 0,
                       {"energy": -16, "mood": 8}, "Fly off a carrier", degree="any", minigame="flight"),
     "sub_captain": Job("sub_captain", "Submarine captain", "navy", 135, (0, 1), 0,
-                       {"energy": -14, "mood": 4, "hygiene": -6}, "Your own sub", degree="any"),
+                       {"energy": -14, "mood": 4, "hygiene": -6}, "Your own sub", degree="any", minigame="sonar"),
     "ship_captain": Job("ship_captain", "Warship captain", "navy", 135, (0, 1), 0,
-                        {"energy": -14, "mood": 5}, "Command a destroyer", degree="any"),
+                        {"energy": -14, "mood": 5}, "Command a destroyer", degree="any", minigame="channel"),
     "barber": Job("barber", "Pube barber", "barber", 55, (0, 1, 2), 25,
-                  {"energy": -12, "mood": 3, "hygiene": -4}, "Free styling for yourself + tips"),
+                  {"energy": -12, "mood": 3, "hygiene": -4}, "Free styling for yourself + tips", minigame="trim"),
+    "fisherman": Job("fisherman", "Fisherman", "pier", 50, (0, 1, 2), 0,
+                     {"energy": -14, "hygiene": -12, "mood": 3}, "Paid per fish you land", minigame="fishing"),
+    "delta": Job("delta", "Delta Force operator", "base", 200, (0, 1), 0,
+                 {"energy": -22, "hygiene": -16, "mood": 6}, "Tier-one training in the kill house",
+                 minigame="mission:cqb"),
+    "seal": Job("seal", "Navy SEAL", "navy", 200, (0, 1), 0,
+                {"energy": -22, "hygiene": -12, "mood": 6}, "Ship-boarding drills at sea", minigame="mission:vbss"),
     "cashier": Job("cashier", "Grocery cashier", "grocery", 45, (0, 1, 2), 0,
-                   {"energy": -12, "mood": -2}, "Take home a free meal kit"),
+                   {"energy": -12, "mood": -2}, "Take home a free meal kit", minigame="scan"),
     "salesman": Job("salesman", "Car salesperson", "dealer", 60, (0, 1), 40,
-                    {"energy": -12, "mood": -1}, "Big commission when you close a sale"),
+                    {"energy": -12, "mood": -1}, "Big commission when you close a sale", minigame="pitch"),
 }
 RAISE_EVERY = 6
 RAISE = 10
@@ -85,7 +92,8 @@ def employer(key: str) -> str:
 
 def employer_name(emp: str) -> str:
     from .world import ROOMS
-    return {"army": "the Army", "navy": "the Navy"}.get(emp, ROOMS[emp].name if emp in ROOMS else emp)
+    return {"army": "the Army", "navy": "the Navy", "pier": "Bayside Fisheries"}.get(
+        emp, ROOMS[emp].name if emp in ROOMS else emp)
 
 
 def pension_for(gs, emp: str) -> int:
@@ -150,6 +158,11 @@ def apply(gs, key: str) -> str | None:
     job = JOBS[key]
     if gs.job == key:
         return "You already work here."
+    from .military import SPECIAL, SPECIAL_NAME, join_special, special_missing
+    if key in SPECIAL:
+        missing = special_missing(gs, key)
+        if missing:
+            return f"{SPECIAL_NAME[key]} only takes the best. You still need: " + "; ".join(missing) + "."
     if job.degree == "any" and not gs.degrees:
         return "Navy officers need a college degree (any major) from Genitopia University. Or enlist as a sailor!"
     if job.degree and job.degree != "any" and job.degree not in gs.degrees:
@@ -158,6 +171,9 @@ def apply(gs, key: str) -> str | None:
         return f"\"We'll call you.\" (Needs charm {job.min_charm}, you have {gs.charm}. Shower? Piercing?)"
     old = JOBS[gs.job].title if gs.job else None
     gs.job, gs.shifts = key, 0
+    if key in SPECIAL:
+        join_special(gs, key)
+        gs.say(f"You survived selection. Welcome to {SPECIAL_NAME[key]}. You can't tell anyone, but you get a badge.")
     gs.say(f"You're hired as {job.title}! ${job.pay}/shift." + (f" You quit being {old.lower()}." if old else ""))
     return None
 

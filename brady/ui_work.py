@@ -70,6 +70,11 @@ class WorkMixin:
         self.shift_practice = not (self.gs.job and jobs.JOBS[self.gs.job].minigame == game)
         rng = random.Random(self.gs.rng.random())
         self.mg_rng = rng
+        from .ui_jobs import GAMES
+        if game in GAMES:
+            return self.jg_start(game)
+        if game == "fishing":
+            return self.start_fishing(shift=True)
         if game == "kitchen":
             self.orders, self.tray, self.served, self.missed, self.wrong, self.tips = [], [], 0, 0, 0, 0
             self.next_order = 0

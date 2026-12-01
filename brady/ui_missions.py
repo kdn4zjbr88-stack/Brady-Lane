@@ -912,3 +912,443 @@ class MissionsMixin:
 
     def key_shore(self, e):
         pass
+
+    # ================================================================ special forces: room clearing (Delta) / ship boarding (SEAL)
+    CQB_SPOTS = [(170, 330), (400, 300), (640, 330), (880, 300), (1110, 330), (520, 520), (780, 520)]
+
+    def init_cqb(self):
+        m = self.m
+        m["figs"], m["room"], m["spawn_at"], m["last_click"] = [], 0, pygame.time.get_ticks() + 900, 0
+        rng = m["rng"]
+        skins, hairs = list(BODY_COLORS), [h for h in HAIR_COLORS if h != "Gray"]
+        crew = "hardhat" if m["kind"] == "vbss" else ""
+        m["civ_looks"] = [Character(rng.choice(("penis", "vagina")), "Civ", rng.choice(skins), rng.choice(hairs), crew)
+                          for _ in range(6)]
+
+    def init_vbss(self):
+        self.init_cqb()
+
+    def update_cqb(self):
+        if self._mission_over():
+            return
+        m, now, rng = self.m, pygame.time.get_ticks(), self.m["rng"]
+        speed = max(650, 1400 - m["room"] * 180)            # each room the bad guys get quicker
+        live = [f for f in m["figs"] if not f["gone"]]
+        if now >= m["spawn_at"] and len(live) < 3:
+            used = {(f["x"], f["y"]) for f in live}
+            free = [p for p in self.CQB_SPOTS if p not in used]
+            if free:
+                x, y = rng.choice(free)
+                tango = rng.random() < 0.65
+                m["figs"].append({"x": x, "y": y, "tango": tango, "t0": now, "dur": speed if tango else 1700,
+                                  "gone": False, "look": rng.choice(m["civ_looks"])})
+            m["spawn_at"] = now + rng.randint(350, 800)
+        for f in live:
+            if now - f["t0"] >= f["dur"]:
+                f["gone"] = True
+                if f["tango"]:                               # he got a shot off
+                    m["hp"] -= 11
+                    m["hurt_until"] = now + 250
+        m["figs"] = [f for f in m["figs"] if not f["gone"] or now - f["t0"] < 3000]
+
+    def cqb_shoot(self, pos):
+        m, now = self.m, pygame.time.get_ticks()
+        if now - m["last_click"] < 140:
+            return
+        m["last_click"] = now
+        for f in m["figs"]:
+            if not f["gone"] and abs(pos[0] - f["x"]) < 40 and f["y"] - 120 < pos[1] < f["y"] + 5:
+                f["gone"] = True
+                m["puffs"].append((f["x"], f["y"] - 60, now))
+                if f["tango"]:
+                    m["kills"] += 1
+                    if m["kills"] % 5 == 0:
+                        m["room"] += 1
+                        self._fmsg_mission("ROOM CLEAR! Stack up on the next door...")
+                else:
+                    m["perf_mult"] = max(0.0, m.get("perf_mult", 1.0) - 0.2)
+                    self._fmsg_mission("NO! That was a hostage. Check your targets!" if m["kind"] == "cqb"
+                                       else "NO! That was ship's crew. Check your targets!")
+                return
+
+    def draw_cqb(self, mouse):
+        U = _ui()
+        s, m = self.screen, self.m
+        now = pygame.time.get_ticks()
+        vbss = m["kind"] == "vbss"
+        if vbss:                                             # deck of a hijacked freighter at night
+            scenery.grad(s, (0, 0, U.W, 230), (20, 30, 60), (60, 70, 100))
+            scenery.grad(s, (0, 230, U.W, U.H - 230), (110, 105, 100), (70, 66, 62))
+            for i, col in enumerate(((180, 60, 50), (50, 100, 160), (200, 150, 50), (70, 130, 80), (150, 60, 50))):
+                scenery.grad(s, (40 + i * 250, 150, 220, 200), shade_(col, 1.1), shade_(col, 0.75), 4)
+                for x in range(48 + i * 250, 250 + i * 250, 18):
+                    pygame.draw.line(s, shade_(col, 0.7), (x, 156), (x, 344), 2)
+            pygame.draw.rect(s, (200, 200, 205), (0, 600, U.W, 8))
+        else:                                                # inside a Raider-held building
+            tint = [(150, 140, 125), (130, 140, 150), (150, 130, 135), (125, 140, 125)][m["room"] % 4]
+            scenery.grad(s, (0, 0, U.W, U.H), tint, shade_(tint, 0.6))
+            scenery.grad(s, (0, 470, U.W, U.H - 470), shade_(tint, 0.7), shade_(tint, 0.45))
+        for x, y in self.CQB_SPOTS:                         # doorways / hatches the figures pop out of
+            r = pygame.Rect(x - 46, y - 140, 92, 140)
+            scenery.grad(s, r, (25, 25, 30), (45, 42, 40), 6)
+        for f in m["figs"]:
+            if f["gone"]:
+                continue
+            look = RAIDER if f["tango"] else f["look"]
+            draw_character(s, look, (f["x"], f["y"]), 0.42, mood=80 if f["tango"] else 15, ticks=self.ticks)
+            if f["tango"]:
+                left = 1 - (now - f["t0"]) / f["dur"]
+                pygame.draw.rect(s, (60, 60, 64), (f["x"] + 18, f["y"] - 70, 34, 8), border_radius=3)   # rifle
+                pygame.draw.circle(s, (240, 80, 60), (f["x"], f["y"] - 140), int(6 + 10 * left), 2)
+            else:
+                t = _ui().F(12).render("DON'T SHOOT!", True, (255, 245, 200))
+                s.blit(t, t.get_rect(center=(f["x"], f["y"] - 135)))
+        self._puffs()
+        if not vbss:                                         # your rifle at the bottom of the screen
+            pygame.draw.polygon(s, (40, 42, 46), [(U.W // 2 + 60, U.H), (mouse[0] * 0.15 + U.W // 2, U.H - 140),
+                                                  (mouse[0] * 0.15 + U.W // 2 + 30, U.H - 140), (U.W // 2 + 140, U.H)])
+        _crosshair(s, mouse, (255, 255, 255))
+        self._mission_hud("")
+        self._mission_msg()
+        _hint(s, "Click the armed Raiders before they fire · NEVER shoot hostages/crew · each 5 down clears a room")
+
+    def click_cqb(self, pos):
+        self.cqb_shoot(pos)
+
+    def key_cqb(self, e):
+        pass
+
+    update_vbss = update_cqb
+    draw_vbss = draw_cqb
+    click_vbss = click_cqb
+    key_vbss = key_cqb
+
+    # ================================================================ Delta: HALO jump
+    ALT0 = 4000
+
+    def init_halo(self):
+        self._new_jump()
+
+    def _new_jump(self):
+        U = _ui()
+        m, rng = self.m, self.m["rng"]
+        m["x"], m["alt"], m["chute"], m["dz"] = rng.randint(200, U.W - 200), self.ALT0, False, rng.randint(250, U.W - 250)
+        m["wind"] = rng.uniform(-0.8, 0.8)
+        m["lights"] = [{"x": rng.randint(100, U.W - 100), "a": rng.uniform(0, 6), "v": rng.uniform(0.6, 1.2)}
+                       for _ in range(2)]
+        m["spotted_at"] = 0
+
+    def update_halo(self):
+        U = _ui()
+        if self._mission_over():
+            return
+        m, now = self.m, pygame.time.get_ticks()
+        dx, _, _ = _keys()
+        if m.get("landed_until", 0) > now:
+            return
+        m["x"] = max(30, min(U.W - 30, m["x"] + dx * (3.5 if not m["chute"] else 2.2) + (m["wind"] if m["chute"] else 0)))
+        m["alt"] -= 5 if m["chute"] else 22
+        m["dist"] += 1
+        py = self._halo_y()
+        for L in m["lights"]:                                 # sweeping searchlights from the ground
+            L["a"] += 0.012 * L["v"]
+            bx = L["x"] + math.sin(L["a"]) * 400 * (U.H - 80 - py) / U.H
+            if abs(bx - m["x"]) < 40 and now - m["spotted_at"] > 800 and m["alt"] < self.ALT0 * 0.8:
+                m["spotted_at"] = now
+                m["hp"] -= 8
+                m["hurt_until"] = now + 300
+                self._fmsg_mission("Spotted by a searchlight! Tracer fire!")
+        if m["alt"] <= 0:
+            if not m["chute"]:
+                m["hp"] -= 30
+                m["hurt_until"] = now + 400
+                self._fmsg_mission("You pulled way too late! Rough landing.")
+            elif abs(m["x"] - m["dz"]) < 70:
+                m["kills"] += 1
+                self._fmsg_mission("Right on the drop zone. Silent and invisible.")
+            else:
+                self._fmsg_mission("Off target. You'll have to hike in.")
+            if m["kills"] >= 3:
+                m["done"] = True
+            else:
+                m["landed_until"] = now + 1200
+                self._new_jump()
+
+    def _halo_y(self):
+        U = _ui()
+        return 120 + (1 - self.m["alt"] / self.ALT0) * (U.H - 210)
+
+    def pull_chute(self):
+        m = self.m
+        if m["chute"] or m["alt"] <= 0:
+            return
+        m["chute"] = True
+        if m["alt"] > self.ALT0 * 0.45:
+            self._fmsg_mission("Chute open way too high: the wind will push you around.")
+            m["wind"] *= 2.5
+
+    def draw_halo(self, mouse):
+        U = _ui()
+        s, m = self.screen, self.m
+        scenery.grad(s, (0, 0, U.W, U.H), (8, 10, 30), (30, 40, 60))
+        for i in range(60):
+            pygame.draw.circle(s, (220, 220, 240), ((i * 211) % U.W, (i * 97) % 380), 1)
+        for i in range(6):                                    # clouds rushing up past you
+            y = (i * 160 - m["dist"] * (6 if not m["chute"] else 2)) % (U.H + 200) - 100
+            for dx, r in ((0, 40), (40, 55), (90, 36)):
+                scenery.alpha_ellipse(s, (120, 130, 160, 70), ((i * 287) % U.W + dx - r, y - r * 0.6, r * 2, r * 1.2))
+        gy = U.H - 80
+        scenery.grad(s, (0, gy, U.W, 80), (40, 60, 40), (20, 30, 20))
+        pygame.draw.circle(s, (240, 200, 60), (m["dz"], gy + 12), 26, 3)                  # IR strobe drop zone
+        if (pygame.time.get_ticks() // 300) % 2:
+            pygame.draw.circle(s, (255, 240, 160), (m["dz"], gy + 12), 6)
+        py = self._halo_y()
+        for L in m["lights"]:
+            bx = L["x"] + math.sin(L["a"]) * 400
+            beam = pygame.Surface((U.W, U.H), pygame.SRCALPHA)
+            pygame.draw.polygon(beam, (255, 250, 200, 45), [(L["x"] - 8, gy), (L["x"] + 8, gy), (bx + 50, 0), (bx - 50, 0)])
+            s.blit(beam, (0, 0))
+        x = m["x"]
+        if m["chute"]:
+            pygame.draw.ellipse(s, (60, 70, 60), (x - 60, py - 110, 120, 50))
+            for sx in (-50, 0, 50):
+                pygame.draw.line(s, (150, 150, 150), (x + sx, py - 70), (x, py - 30), 1)
+        draw_character(s, self.gs.character, (x, py + 40), 0.3, ticks=self.ticks, uniform="delta",
+                       medals=self.gs.medals)
+        # altimeter
+        box = pygame.Rect(U.W - 80, 120, 30, 300)
+        scenery.alpha_rect(s, (0, 0, 0, 150), box.inflate(12, 12), 8)
+        ok_top = box.bottom - box.h * 0.35
+        scenery.alpha_rect(s, (90, 200, 110, 120), (box.x, ok_top, box.w, box.h * 0.27), 4)
+        pygame.draw.rect(s, (255, 200, 60), (box.x - 4, box.bottom - box.h * m["alt"] / self.ALT0 - 3, box.w + 8, 6))
+        s.blit(U.F(12).render("ALT", True, (230, 230, 230)), (box.x, box.y - 22))
+        self._mission_hud("")
+        self._mission_msg()
+        _hint(s, "A / D steer · SPACE pops the chute (pull in the green band on the altimeter) · avoid searchlights")
+
+    def click_halo(self, pos):
+        self.pull_chute()
+
+    def key_halo(self, e):
+        if e.key == pygame.K_SPACE:
+            self.pull_chute()
+
+    # ================================================================ special forces: night raid on a compound
+    def init_hvt(self):
+        U = _ui()
+        m, rng = self.m, self.m["rng"]
+        beach = m["kind"] == "beachraid"
+        m["walls"] = [pygame.Rect(r) for r in ((300, 120, 20, 300), (300, 120, 700, 20), (980, 120, 20, 300),
+                                               (300, 400, 260, 20), (720, 400, 280, 20),
+                                               (420, 200, 150, 110), (720, 200, 150, 110))]
+        m["rooms"] = [(495, 330), (795, 330), (640, 180)]
+        rx, ry = rng.choice(m["rooms"])
+        m["target"] = {"x": rx, "y": ry, "state": "hiding"}
+        m["guards"] = [{"x": x, "y": y, "dir": rng.uniform(0, 6.28), "turn": rng.choice((-1, 1)) * 0.012,
+                        "next_shot": 0, "alert": False}
+                       for x, y in ((350, 450), (640, 300), (900, 460), (640, 520), (1100, 300), (200, 300))]
+        if beach:
+            m["x"], m["y"], m["lz"] = 640, U.H - 50, (640, U.H - 30)
+        else:
+            m["x"], m["y"], m["lz"] = 100, U.H - 90, (100, U.H - 90)
+
+    def init_beachraid(self):
+        self.init_hvt()
+
+    def update_hvt(self):
+        U = _ui()
+        if self._mission_over():
+            return
+        m, now, rng = self.m, pygame.time.get_ticks(), self.m["rng"]
+        dx, dy, fire = _keys()
+        ox, oy = m["x"], m["y"]
+        m["x"] = max(20, min(U.W - 20, m["x"] + dx * 3))
+        if any(r.collidepoint(m["x"], m["y"]) for r in m["walls"]):
+            m["x"] = ox
+        m["y"] = max(60, min(U.H - 20, m["y"] + dy * 3))
+        if any(r.collidepoint(m["x"], m["y"]) for r in m["walls"]):
+            m["y"] = oy
+        if fire:
+            self.hvt_shoot()
+        for g in m["guards"]:
+            if not g["alert"]:
+                g["dir"] += g["turn"]
+            dxg, dyg = m["x"] - g["x"], m["y"] - g["y"]
+            d = math.hypot(dxg, dyg)
+            ang = math.atan2(dyg, dxg)
+            diff = abs((ang - g["dir"] + math.pi) % math.tau - math.pi)
+            if d < 230 and diff < 0.5:
+                if not g["alert"]:
+                    self._fmsg_mission("You've been seen!")
+                g["alert"] = True
+            if g["alert"]:
+                g["dir"] = ang
+                if now >= g["next_shot"]:
+                    a = ang + rng.uniform(-0.12, 0.12)
+                    m["enemy_shots"].append([g["x"], g["y"], math.cos(a) * 6, math.sin(a) * 6])
+                    g["next_shot"] = now + rng.randint(800, 1300)
+        self._move_shots(m)
+        for sh in list(m["shots"]):
+            if any(r.collidepoint(sh[0], sh[1]) for r in m["walls"]):
+                m["shots"].remove(sh)
+                continue
+            for g in list(m["guards"]):
+                if math.hypot(sh[0] - g["x"], sh[1] - g["y"]) < 22:
+                    m["guards"].remove(g)
+                    if sh in m["shots"]:
+                        m["shots"].remove(sh)
+                    m["puffs"].append((g["x"], g["y"], now))
+                    break
+        m["enemy_shots"] = [sh for sh in m["enemy_shots"] if not any(r.collidepoint(sh[0], sh[1]) for r in m["walls"])]
+        self._player_hit(m, now, m["x"], m["y"], 20, 10)
+        t = m["target"]
+        if t["state"] == "hiding" and math.hypot(t["x"] - m["x"], t["y"] - m["y"]) < 40:
+            t["state"] = "captured"
+            m["kills"] = 1
+            self._fmsg_mission("JACKPOT! Target captured alive. Get to the extraction point!")
+        if t["state"] == "captured":
+            t["x"] += (m["x"] - 26 - t["x"]) * 0.15
+            t["y"] += (m["y"] + 10 - t["y"]) * 0.15
+            if math.hypot(m["x"] - m["lz"][0], m["y"] - m["lz"][1]) < 80:
+                m["kills"] = 2
+                m["done"] = True
+
+    def hvt_shoot(self, target=None):
+        m, now = self.m, pygame.time.get_ticks()
+        if now - m["last_shot"] < 220:
+            return
+        m["last_shot"] = now
+        tx, ty = target or pygame.mouse.get_pos()
+        a = math.atan2(ty - m["y"], tx - m["x"])
+        m["shots"].append([m["x"], m["y"], math.cos(a) * 13, math.sin(a) * 13])
+
+    def draw_hvt(self, mouse):
+        U = _ui()
+        s, m = self.screen, self.m
+        beach = m["kind"] == "beachraid"
+        scenery.grad(s, (0, 0, U.W, U.H), (60, 70, 55), (40, 48, 38))
+        if beach:
+            scenery.grad(s, (0, U.H - 140, U.W, 140), (170, 160, 120), (150, 140, 100))
+            scenery.grad(s, (0, U.H - 50, U.W, 50), (40, 70, 110), (20, 40, 70))
+        scenery.grad(s, (300, 120, 700, 300), (90, 85, 70), (70, 66, 54))                 # compound yard
+        for r in m["walls"]:
+            scenery.grad(s, r, (150, 140, 120), (110, 102, 88), 3)
+        for g in m["guards"]:                                 # flashlight cones
+            cone = pygame.Surface((U.W, U.H), pygame.SRCALPHA)
+            pts = [(g["x"], g["y"])] + [(g["x"] + math.cos(g["dir"] + a) * 230, g["y"] + math.sin(g["dir"] + a) * 230)
+                                        for a in (-0.5, 0, 0.5)]
+            pygame.draw.polygon(cone, (255, 250, 200, 70 if not g["alert"] else 110), pts)
+            s.blit(cone, (0, 0))
+            draw_character(s, RAIDER, (g["x"], g["y"] + 30), 0.26, ticks=self.ticks)
+        lz = m["lz"]
+        if beach:
+            scenery.boat_side(s, "gunboat", (lz[0], lz[1] + 10), 0.6)
+        else:
+            pygame.draw.circle(s, (240, 220, 90), lz, 40, 3)
+            t = U.F(14).render("HELO", True, (240, 220, 90))
+            s.blit(t, t.get_rect(center=lz))
+        t = m["target"]
+        if t["state"] == "captured" or math.hypot(t["x"] - m["x"], t["y"] - m["y"]) < 260:
+            draw_character(s, Character("penis", "HVT", "Tan", "Gray", "goldchain"), (t["x"], t["y"] + 30), 0.26,
+                           mood=10, ticks=self.ticks)
+        self._draw_shots(m)
+        self._puffs()
+        uni = "seal" if beach else "delta"
+        draw_character(s, self.gs.character, (m["x"], m["y"] + 30), 0.28, ticks=self.ticks, uniform=uni,
+                       medals=self.gs.medals)
+        nvg = pygame.Surface((U.W, U.H), pygame.SRCALPHA)     # night vision tint
+        nvg.fill((40, 255, 90, 38))
+        s.blit(nvg, (0, 0))
+        _crosshair(s, mouse, (200, 255, 200))
+        self._mission_hud("")
+        self._mission_msg()
+        _hint(s, "WASD move · mouse aim, click to fire · stay out of flashlights · find & grab the TARGET, then extract")
+
+    def click_hvt(self, pos):
+        self.hvt_shoot(pos)
+
+    def key_hvt(self, e):
+        pass
+
+    update_beachraid = update_hvt
+    draw_beachraid = draw_hvt
+    click_beachraid = click_hvt
+    key_beachraid = key_hvt
+
+    # ================================================================ SEALs: combat swimmers with limpet mines
+    def init_limpet(self):
+        m = self.m
+        m["x"], m["y"] = 80, 520
+        m["hulls"] = [{"x": x, "mined": False, "prog": 0.0} for x in (380, 720, 1060)]
+        m["boat_x"], m["boat_v"] = 600.0, 2.0
+
+    def update_limpet(self):
+        U = _ui()
+        if self._mission_over():
+            return
+        m, now = self.m, pygame.time.get_ticks()
+        dx, dy, hold = _keys()
+        m["x"] = max(30, min(U.W - 30, m["x"] + dx * 3))
+        m["y"] = max(self.SURFACE + 45, min(U.H - 40, m["y"] + dy * 3))
+        m["dist"] += 0.5
+        m["boat_x"] += m["boat_v"]
+        if not 150 < m["boat_x"] < U.W - 150:
+            m["boat_v"] *= -1
+        depth = (m["y"] - self.SURFACE)
+        half = depth * 0.35
+        if abs(m["x"] - m["boat_x"]) < half and depth < 380:          # inside the searchlight cone
+            m["hp"] -= 0.5
+            m["hurt_until"] = now + 100
+            if now - m.get("msg_until", 0) > 0:
+                self._fmsg_mission("SPOTTED! Get out of the light!")
+        for h in m["hulls"]:
+            near = abs(m["x"] - h["x"]) < 90 and m["y"] < self.SURFACE + 110 and not h["mined"]
+            if near and hold:
+                h["prog"] = min(1.0, h["prog"] + 1 / 90)
+                if h["prog"] >= 1:
+                    h["mined"] = True
+                    m["kills"] += 1
+                    self._fmsg_mission(f"Mine {m['kills']} set. Timer running...")
+                    if m["kills"] >= 3:
+                        m["done"] = True
+                        for hh in m["hulls"]:
+                            m["puffs"].append((hh["x"], self.SURFACE, now + 600))
+
+    def draw_limpet(self, mouse):
+        U = _ui()
+        s, m = self.screen, self.m
+        self._underwater_bg()
+        for h in m["hulls"]:                                   # ships at anchor, seen from below
+            pygame.draw.ellipse(s, (30, 32, 36), (h["x"] - 150, self.SURFACE - 40, 300, 110))
+            if h["mined"]:
+                pygame.draw.circle(s, (240, 80, 60) if (pygame.time.get_ticks() // 250) % 2 else (80, 30, 30),
+                                   (h["x"], self.SURFACE + 60), 8)
+            elif h["prog"] > 0:
+                pygame.draw.rect(s, (255, 220, 90), (h["x"] - 40, self.SURFACE + 80, 80 * h["prog"], 6))
+        bx = m["boat_x"]
+        scenery.boat_side(s, "gunboat", (bx, self.SURFACE - 6), 0.55, enemy=True, facing=1 if m["boat_v"] > 0 else -1)
+        light = pygame.Surface((U.W, U.H), pygame.SRCALPHA)
+        pygame.draw.polygon(light, (255, 250, 190, 60), [(bx, self.SURFACE), (bx - 133, self.SURFACE + 380),
+                                                         (bx + 133, self.SURFACE + 380)])
+        s.blit(light, (0, 0))
+        self._puffs()
+        diver = pygame.Surface((140, 140), pygame.SRCALPHA)
+        draw_character(diver, self.gs.character, (70, 130), 0.34, ticks=self.ticks, uniform="seal", shadow=False,
+                       bob=False)
+        diver = pygame.transform.rotate(diver, -80)
+        s.blit(diver, diver.get_rect(center=(m["x"], m["y"])))
+        for i in range(2):                                     # fins
+            pygame.draw.ellipse(s, (20, 22, 26), (m["x"] - 78, m["y"] - 10 + i * 12, 30, 9))
+        self._mission_hud("")
+        self._mission_msg()
+        _hint(s, "WASD swim · stay out of the patrol boat's light · HOLD SPACE under each hull to fix a mine")
+
+    def click_limpet(self, pos):
+        pass
+
+    def key_limpet(self, e):
+        pass
+
+
+def shade_(c, f):
+    return tuple(max(0, min(255, int(v * f))) for v in c)

@@ -736,3 +736,46 @@ def test_tattoo_chair_and_barber_shop():
     assert gs.pube_style == "heart"
     app.warp("town", (2440, 1820))
     app.frame([])
+
+
+def test_every_job_shift_is_a_mini_game():
+    from brady import jobs
+    for key, job in jobs.JOBS.items():
+        app = new_app()
+        gs = app.gs
+        gs.job, gs.slot, gs.energy = key, job.slots[0], 100
+        app.begin_shift()
+        assert app.scene != "world", key
+        for _ in range(5):
+            app.frame([])
+        scene = app.scene
+        if scene.startswith("job_") or scene in ("kitchen", "range", "flight"):
+            app.shift_t0 -= 100000
+        elif scene == "fishing":
+            app.fishing["t0"] -= 100000
+            app.frame([])
+            app.fishing["until"] = 0
+        else:
+            app.m["t0"] -= 100000
+        for _ in range(3):
+            app.frame([])
+        assert app.scene == "world", key
+        assert gs.shifts == 1, key
+
+
+def test_job_game_inputs():
+    app = new_app()
+    gs = app.gs
+    gs.slot, gs.energy = 0, 100
+    gs.job = "office"
+    app.begin_shift()
+    import pygame
+    tray = app.jg["doc"]["tray"]
+    app.jg_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1 + tray))
+    assert app.jg["score"] == 1
+    gs.job = "dealer"
+    app.scene = "world"
+    app.start_shift("count")
+    i = app.jg["opts"].index(app.jg["total"])
+    app.jg_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1 + i))
+    assert app.jg["score"] == 1

@@ -29,7 +29,9 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   pensions (tenure per employer; army/navy count as one employer; vest at 30 shifts; paid Mondays after you
   leave/retire; AWOL forfeits).
 - `military.py` deployments, missions (MISSION_PLAN: each of a deployment's 3 missions is a different activity),
-  medals, KIA/wounded, ranks & promotions, insignia.
+  medals, KIA/wounded, ranks & promotions, insignia. Deployments add DEPLOY_SERVICE shifts to the pension tenure.
+  Special forces: Delta Force (army, job "delta") and Navy SEALs (job "seal") need 3 deployments in that branch,
+  6 medals and a 70% career mission success (gs.career_scores); ranks carry over via RANK_KEY.
 - `relationships.py` going steady (residents or Spark/club partners), gifts, move-in, proposals, weddings, cheating,
   relationship health (gs.rel_health): daily wishes, quarrels/make-up, date nights, talk/chores/cook together,
   anniversaries, neglect, breakup/divorce at 0. Phone "Love" tab (key "texts") + home partner menu.
@@ -51,7 +53,10 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   Mixins: `ui_games.py` (watch baseball, casino), `ui_work.py` (kitchen/range/flight), `ui_war.py`
   (deploy/combat/dogfight + navy carrier/submarine/naval battles & Port Genitopia pop-ups), `ui_football.py`
   (watch/kick), `ui_life.py` (bus stops, C = drive menu, ride cutscene, grocery/dealer/kitchen pop-ups, fishing),
-  `ui_missions.py` (convoy, rescue, bombing/seastrike, landing, stealth, subhunt, antiair, shore missions).
+  `ui_missions.py` (convoy, rescue, bombing/seastrike, landing, stealth, subhunt, antiair, shore missions, plus
+  special forces: hvt/beachraid night raids, cqb/vbss shoot/no-shoot room & ship clearing, halo jumps, limpet mines).
+  `ui_jobs.py` a ~40s mini-game for every other job (scenes "job_<game>", see GAMES); every job has `minigame`
+  ("mission:<kind>" = special forces training via start_mission(shift=True); "fishing" = fisherman shift).
 - `upgrades.py` interior + EXTERIOR upgrades (paint, garden, fence, patio swing, solar, garage, pool) drawn by
   `scenery.home_exterior`; `scenery.jet_side/jet_top/bomber_side` realistic jets.
 - `tools/make_single_html.py` web build · `tools/serve_web.py` local server with /cdn relay.
@@ -79,6 +84,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 13. More realistic jets, every mission a different activity, job pensions, house exterior upgrades, bigger partner
     role with relationship health.
 14. Deployments no longer drain all energy, tattoos, pube barber shop (Short & Curlies).
+15. Deployments count toward military pensions, Delta Force & Navy SEALs (earned; realistic missions), fisherman
+    job, and a mini-game activity for every job.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

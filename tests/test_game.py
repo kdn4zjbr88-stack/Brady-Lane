@@ -1084,3 +1084,42 @@ def test_pube_barber_styles_grow_out():
     assert gs.pube_style == "bush"
     assert body.style(gs, "smooth") is None
     assert body.dye(gs, "Blue")                            # nothing left to dye
+
+
+# ---- deployments count toward pensions, special forces ---------------------------------------
+def test_deployments_count_toward_military_pension():
+    from brady import jobs, military
+    gs = GameState(rng=random.Random(17))
+    jobs.apply(gs, "soldier")
+    military.start_deployment(gs)
+    military.end_deployment(gs)
+    assert gs.tenure["army"] == military.DEPLOY_SERVICE and gs.branch_deployments["army"] == 1
+
+
+def test_special_forces_need_deployments_medals_and_success():
+    from brady import jobs, military
+    gs = GameState(rng=random.Random(18))
+    jobs.apply(gs, "soldier")
+    err = jobs.apply(gs, "delta")
+    assert err and "deployments" in err and "medals" in err
+    gs.branch_deployments["army"] = 3
+    gs.medals = ["Bronze Star"] * 6
+    gs.career_scores = [0.5, 0.5]
+    assert "success" in jobs.apply(gs, "delta")
+    gs.career_scores = [0.9, 0.8]
+    gs.service["soldier"] = 30
+    assert jobs.apply(gs, "seal")                         # wrong branch: no Navy deployments
+    assert jobs.apply(gs, "delta") is None and gs.job == "delta"
+    assert "Delta Force Tab" in gs.medals and military.rank_index(gs) >= 3
+    assert military.mission_kind(gs, 0) == "hvt" and military.uniform_for(gs) == "delta"
+    assert jobs.employer("delta") == "army"               # same pension as the rest of the Army
+
+
+def test_fisherman_job():
+    from brady import jobs
+    gs = GameState(rng=random.Random(19))
+    assert jobs.apply(gs, "fisherman") is None
+    gs.slot = 0
+    money = gs.money
+    assert jobs.work(gs, 0.9) is None and gs.money > money
+    assert all(j.minigame for j in jobs.JOBS.values())    # every job has an activity

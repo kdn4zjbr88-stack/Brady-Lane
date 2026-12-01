@@ -249,19 +249,24 @@ class LifeMixin:
         err = food.can_fish(gs)
         opts = [U.Option("Go fishing", f"{gs.bait} bait · {FISHING_SECONDS}s · SPACE to hook & reel" if not err else err,
                          self.start_fishing if not err else None)]
-        return U.Popup("Bayside Pier", opts, text=self.cooler_text())
+        return U.Popup("Bayside Pier", opts + self.job_options("pier"), text=self.cooler_text())
 
-    def start_fishing(self):
+    def start_fishing(self, shift=False):
         self.popup = None
         self.fishing = {"t0": pygame.time.get_ticks(), "state": "cast", "until": 0, "rng": random.Random(self.gs.rng.random()),
                         "caught": 0, "baits": 0, "msg": "", "msg_until": 0, "fish": None, "fy": 0.5, "fv": 0.0,
                         "zone": 0.5, "zv": 0.0, "progress": 0.3, "target": 0.5, "last": pygame.time.get_ticks(),
-                        "landed": []}
+                        "landed": [], "shift": shift, "lbs": 0.0}
         self.scene = "fishing"
         self._cast()
 
     def _cast(self):
         fi, gs = self.fishing, self.gs
+        if fi["shift"]:                         # Bayside Fisheries supplies the bait and keeps the catch
+            fi["baits"] += 1
+            fi["state"] = "wait"
+            fi["until"] = pygame.time.get_ticks() + fi["rng"].randint(1200, 3500)
+            return
         if gs.bait <= 0 or len(gs.fish) >= food.COOLER_SIZE:
             fi["state"] = "done"
             fi["until"] = pygame.time.get_ticks() + 1500
@@ -280,6 +285,10 @@ class LifeMixin:
 
     def end_fishing(self):
         fi = self.fishing
+        if fi["shift"]:
+            perf = min(1.0, fi["caught"] / 6 + fi["lbs"] / 200)
+            self.gs.say(f"Fishing shift: {fi['caught']} fish, {fi['lbs']:.0f} lb landed for Bayside Fisheries.")
+            return self.finish_shift(perf, "Fishing practice: {pct}%.")
         food.end_trip(self.gs, fi["caught"], fi["baits"])
         self.scene = "world"
         self.after_action()
@@ -351,7 +360,11 @@ class LifeMixin:
         inside = abs(fi["fy"] - fi["zone"]) < half
         fi["progress"] += (0.32 if inside else -0.22 * fight) * dt
         if fi["progress"] >= 1:
-            food.keep(self.gs, species, lbs)
+            if fi["shift"]:
+                fi["lbs"] += lbs
+                self.gs.fish_caught += 1
+            else:
+                food.keep(self.gs, species, lbs)
             fi["caught"] += 1
             fi["landed"].append(species)
             self._fmsg(f"Caught a {lbs} lb {species}!", 2000)
@@ -407,7 +420,8 @@ class LifeMixin:
         # HUD
         box = pygame.Rect(16, 16, 420, 86)
         U.panel(s, box, 210, 12)
-        s.blit(U.F(17).render(f"Fishing · {int(self.fishing_left())}s · bait {gs.bait}", True, (255, 215, 90)),
+        s.blit(U.F(17).render(f"Fishing · {int(self.fishing_left())}s · " + ("work shift" if fi["shift"] else f"bait {gs.bait}"),
+                              True, (255, 215, 90)),
                (box.x + 12, box.y + 10))
         s.blit(U.F(15, False).render(f"Caught {fi['caught']} · cooler {len(gs.fish)}/{food.COOLER_SIZE}", True, U.TEXT),
                (box.x + 12, box.y + 36))

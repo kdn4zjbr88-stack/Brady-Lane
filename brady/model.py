@@ -260,6 +260,8 @@ class GameState:
     fish_caught: int = 0
     # pensions: shifts worked at each employer over the whole game
     on_deployment: bool = False
+    career_scores: list = field(default_factory=list)     # every real mission's score, for special forces
+    branch_deployments: dict = field(default_factory=dict)  # "army"/"navy" -> deployments completed
     tattoos: list = field(default_factory=list)  # tattoo designs, in the order you got them
     pube_style: str = "natural"                 # see body.STYLES
     pube_dye: str = ""

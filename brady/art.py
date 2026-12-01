@@ -309,6 +309,15 @@ def _accessory(pen, kind, top, hair, fx=0, fy=0, neck=0):
         pen.rrect((40, 60, 80), 0, top + 8, 86, 14, 6)
         pen.alpha_ellipse((255, 255, 255, 80), -16, top + 5, 26, 5)
         pen.rrect((40, 50, 110), 0, top - 22, 10, 24, 3)
+    elif kind in ("opshelmet", "sealhelmet"):    # high-cut helmet with night vision goggles flipped up
+        col = (85, 88, 72) if kind == "opshelmet" else (45, 50, 58)
+        pen.blob(col, 0, top - 2, 104, 58, steps=10, light=1.2)
+        pen.ellipse(shade(col, 0.8), 0, top + 18, 112, 12)
+        pen.rrect((30, 32, 36), 0, top - 26, 30, 14, 4)
+        for side in (-1, 1):
+            pen.capsule((25, 27, 30), side * 9, top - 38, 12, 20, steps=6)
+            pen.circle((60, 200, 110), side * 9, top - 46, 3)
+        pen.rrect(shade(col, 1.2), 34, top + 2, 16, 8, 3)
     elif kind == "sailorcap":
         pen.blob((250, 250, 252), 0, top - 6, 90, 34, steps=8, dark=0.85, light=1.05)
         pen.ellipse((235, 236, 240), 0, top + 6, 100, 14)
@@ -444,6 +453,18 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
                 pen.circle((235, 195, 80), x + side * 8, y_top + 12 + i * 9, 2.2)
         for side in (-1, 1):                    # gold stripes at the hem
             pen.rrect((230, 190, 70), x + side * half_w * 0.6, y_bot - 9, half_w * 0.5, 2.5, 1)
+    elif kind in ("delta", "seal"):              # dark combat gear with a plate carrier and pouches
+        mid = (y_top + y_bot) / 2
+        base_c = (70, 74, 62) if kind == "delta" else (40, 48, 58)
+        pen.rrect(base_c, x, mid, half_w * 2, y_bot - y_top, 6)
+        rng = random.Random(seed + 7)
+        for _ in range(14):
+            pen.ellipse(shade(base_c, rng.uniform(0.75, 1.2)), x + rng.uniform(-half_w, half_w),
+                        rng.uniform(y_top, y_bot), rng.uniform(8, 16), rng.uniform(5, 9))
+        plate = (55, 58, 50) if kind == "delta" else (32, 36, 42)
+        pen.rrect(plate, x, mid + 2, half_w * 1.3, y_bot - y_top - 6, 5)
+        for i in range(3):
+            pen.rrect(shade(plate, 1.25), x - half_w * 0.42 + i * half_w * 0.42, y_bot - 12, half_w * 0.34, 12, 2)
     else:
         suit = NAVY_FLIGHT if kind == "navypilot" else FLIGHT
         pen.rrect(suit, x, (y_top + y_bot) / 2, half_w * 2, y_bot - y_top, 6)
@@ -468,7 +489,7 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
 
 
 UNIFORM_HATS = {"soldier": "army", "pilot": "pilothelmet", "navypilot": "navyhelmet", "sailor": "sailorcap",
-                "navy": "officercap"}
+                "navy": "officercap", "delta": "opshelmet", "seal": "sealhelmet"}
 
 
 def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, fat=0, muscle=0,

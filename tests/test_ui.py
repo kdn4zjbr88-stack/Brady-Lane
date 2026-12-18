@@ -837,3 +837,39 @@ def test_drunk_vision_civic_desks_and_flirting():
     assert app.popup.title.endswith("wants you")
     app.choose(0)
     assert gs.date and gs.date_place == "home"
+
+
+def test_the_bushes_buy_a_house_and_visit_a_grown_kid():
+    from brady import baby
+    from brady.model import Baby
+    app = new_app()
+    gs = app.gs
+    gs.money = 100_000
+    stand_on(app, "door:bushes")
+    app.choose(0)
+    assert app.room == "bushes"
+    stand_on(app, "lot:maple")
+    app.choose(0)                                        # buy
+    assert gs.home_lot == "maple"
+    app.choose(0)                                        # go inside
+    assert app.room == "home"
+    stand_on(app, "exit")
+    app.choose(0)
+    assert app.room == "bushes"
+    gs.baby = Baby(name="Pip", born_day=gs.day - baby.ADULT_AGE, last_checkup=gs.day)
+    baby.new_day(gs)
+    kid = gs.grown[0]
+    stand_on(app, f"lot:{kid.lot}")
+    app.choose(0)
+    assert app.room == "kidhome"
+    app.frame([])
+    stand_on(app, "kid:chat")
+    app.choose(0)
+    assert kid.last_visit == gs.day
+    stand_on(app, "exit")
+    app.choose(0)
+    stand_on(app, "exit")
+    app.choose(0)
+    assert app.room == "town"
+    stand_on(app, "door:home")
+    assert app.active_popup().title == "Your old place"

@@ -82,6 +82,14 @@ def new_day(gs) -> None:
         if b.key == "phone" and over >= 2 and not gs.phone_off:
             gs.phone_off = True
             gs.say("Your phone got cut off. No Spark until you pay the bill.")
+        if b.key == "mortgage" and over >= 5 and gs.home_lot:
+            from .bushes import foreclose
+            foreclose(gs)
+            continue
+        if b.key == "rent" and gs.home_lot and over >= 4:          # evicted from The Bushes: back downtown
+            from .bushes import foreclose
+            foreclose(gs)
+            continue
         if b.key == "car_loan" and over >= transport.REPO_AFTER and gs.car:
             transport.repossess(gs)
             continue

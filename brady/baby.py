@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from .model import clamp
 
-STAGES = ["newborn", "baby", "toddler", "kid"]
-STAGE_AGE = [0, 3, 12, 36]              # months (= days) when each stage starts
+STAGES = ["newborn", "baby", "toddler", "kid", "teen"]
+STAGE_AGE = [0, 3, 12, 36, 156]         # months (= days) when each stage starts
 SCHOOL_AGE = 60
-CHECKUP_EVERY = [5, 6, 8, 12]           # days between doctor's visits, by stage
+ADULT_AGE = 216                         # 18 years: they grow up, become a penis or a vagina and move out
+CHECKUP_EVERY = [5, 6, 8, 12, 24]       # days between doctor's visits, by stage
 CHECKUP_PRICE = 25
 DIAPERS_PRICE = 12
 DIAPERS_PACK = 10
@@ -83,9 +84,9 @@ def tick(gs) -> None:
         b.fullness = clamp(b.fullness - 3)
         b.crying = False
         return
-    b.fullness = clamp(b.fullness - [9, 8, 7, 5][st])
+    b.fullness = clamp(b.fullness - [9, 8, 7, 5, 6][st])
     if not potty_trained(b):
-        b.diaper = clamp(b.diaper + [16, 13, 9, 0][st])
+        b.diaper = clamp(b.diaper + [16, 13, 9, 0, 0][st])
     if b.in_crib:
         loss = (2 if "nursery" in gs.upgrades else 6) if st < 3 else 3
     else:
@@ -148,12 +149,18 @@ def new_day(gs) -> None:
     if not b or gs.baby_needs_setup:
         return
     m = age(gs)
+    if m >= ADULT_AGE:
+        from .family import come_of_age
+        come_of_age(gs)
+        return
     st = stage_of(m)
     if st != b.stage:
         b.stage = st
         gs.say({1: f"{b.name} is holding their head up and babbling. Such a big baby now!",
                 2: f"{b.name} is a TODDLER! Baby food jars from Meat & Two Veg, and it's time for potty training.",
-                3: f"{b.name} is a big kid now: real meals, no more diapers, and they walk alongside you."}[st])
+                3: f"{b.name} is a big kid now: real meals, no more diapers, and they walk alongside you.",
+                4: f"{b.name} is a TEENAGER. Eye rolls, eating everything in the fridge, and \"you wouldn't "
+                   "understand\"."}[st])
         gs.adjust(mood=10)
     for when, text in ((1, f"{b.name} smiled at you for the first time. You're done for. Total mush."),
                        (6, f"{b.name} rolled over all by themselves!"),
@@ -257,7 +264,8 @@ def play(gs) -> str | None:
         return err
     b = gs.baby
     what = {0: "rock them gently and sing (badly)", 1: "play peekaboo. They lose their mind every time",
-            2: "build a block tower and they knock it down, cackling", 3: "play catch in the yard"}[b.stage]
+            2: "build a block tower and they knock it down, cackling", 3: "play catch in the yard",
+            4: "shoot hoops and they actually laugh at your joke"}[b.stage]
     b.happiness = 100
     _recheck(b)
     gs.adjust(mood=8)
@@ -274,7 +282,7 @@ def story(gs) -> str | None:
         return "They're a bit young for stories. Try cuddles."
     b.happiness = min(100, b.happiness + 20)
     gs.adjust(mood=6, energy=-4)
-    if b.stage == 3 and age(gs) >= SCHOOL_AGE:
+    if b.stage >= 3 and age(gs) >= SCHOOL_AGE:
         gs.say(f"You help {b.name} with their homework. Long division. You both cry a little. They get a gold star.")
     else:
         gs.say(f"You read {b.name} a bedtime story. They make you read it four more times.")

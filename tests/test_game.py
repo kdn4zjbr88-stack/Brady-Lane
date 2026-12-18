@@ -1330,3 +1330,65 @@ def test_babysitter_covers_the_crib():
     b.fullness, b.diaper = 10, 90
     baby.tick(gs)
     assert b.fullness >= 70 and b.diaper == 0
+
+
+# ---- growing up, grown kids, The Bushes -------------------------------------------------------
+def test_kid_becomes_a_teen_then_an_adult_who_moves_out():
+    from brady import baby
+    gs, b = _parent(40)
+    gs.day = b.born_day + 156
+    b.last_checkup = gs.day
+    baby.new_day(gs)
+    assert b.stage == 4
+    gs.day = b.born_day + baby.ADULT_AGE
+    baby.new_day(gs)
+    assert gs.baby is None and len(gs.grown) == 1
+    kid = gs.grown[0]
+    assert kid.name == "Pip" and kid.kind in ("penis", "vagina") and kid.lot
+
+
+def test_grown_kids_find_partners_and_have_kids():
+    from brady import baby, family
+    gs, b = _parent(41)
+    gs.day = b.born_day + baby.ADULT_AGE
+    baby.new_day(gs)
+    kid = gs.grown[0]
+    gs.rng.random = lambda: 0.0
+    for _ in range(family.PARTNER_AFTER + family.GRANDKID_AFTER + 2):
+        gs.day += 1
+        family.new_day(gs)
+    assert kid.partner and kid.grandkids
+    assert family.chat(gs, kid) is None and family.chat(gs, kid)       # once a day
+    assert family.babysit(gs, kid) is None
+
+
+def test_buying_renting_selling_and_foreclosure_in_the_bushes():
+    from brady import bills, bushes
+    gs = new_game(42)
+    lot = bushes.LOT_BY_KEY["willow"]
+    assert bushes.buy(gs, "willow")                                  # can't afford the down payment
+    gs.money = 50_000
+    assert bushes.buy(gs, "willow") is None and gs.home_lot == "willow"
+    assert gs.money == 50_000 - bushes.down_payment(lot) - bushes.CLOSING_COSTS
+    assert not any(b.key == "rent" for b in gs.bills)
+    m = next(b for b in gs.bills if b.key == "mortgage")
+    assert m.left == bushes.MORTGAGE_WEEKS and m.base == bushes.mortgage_weekly(lot)
+    assert bushes.rent(gs, "maple")                                  # own one already
+    money = gs.money
+    assert bushes.move_out(gs) is None and not gs.home_lot
+    assert gs.money == money + bushes.sale_value_of(lot) - int((lot.price - bushes.down_payment(lot)))
+    assert any(b.key == "rent" and b.base == bushes.DOWNTOWN_RENT for b in gs.bills)
+    gs.money = 50_000
+    bushes.buy(gs, "aspen")
+    next(b for b in gs.bills if b.key == "mortgage").due_day = gs.day - 5
+    bills.new_day(gs)
+    assert not gs.home_lot and not any(b.key == "mortgage" for b in gs.bills)   # foreclosed
+    gs.money = 50_000
+    assert bushes.rent(gs, "oak") is None and gs.home_mode == "rent"
+
+
+def test_no_second_pregnancy_while_raising_a_kid():
+    gs, b = _parent(43)
+    gs.rng.random = lambda: 0.0
+    actions.hook_up(gs, partner(), "inside")
+    assert gs.conception is None

@@ -15,6 +15,7 @@ from .art import draw_character, shade
 from .model import BODY_COLORS, HAIR_COLORS, Character
 
 GAME_SECONDS = 40
+ACADEMY_CURVE = 0.6           # academy sessions only need 60% of a full shift's score
 # game: (title, score needed for a perfect shift, instructions)
 GAMES = {
     "filing": ("Office: file the paperwork", 18, "Send each document to the right tray: click it or press 1 / 2 / 3"),
@@ -33,9 +34,9 @@ GAMES = {
     "pitch": ("Close the deal", 14, "Pick the pitch that fits the customer (click or 1-4)"),
     "trim": ("Barber: trim to the stencil", 3, "Hold the mouse over hair OUTSIDE the dotted shape. Don't cut inside it!"),
     # Genitopia PD duties (one per day, rotating)
-    "speedtrap": ("Radar speed trap", 14, "Click cars going OVER the 35 mph limit to pull them over"),
-    "chase": ("Foot chase", 5, "SPACE / UP / click to jump obstacles and catch the suspect"),
-    "lineup": ("Suspect lineup", 10, "Click the suspect who matches the witness (or press 1-5)"),
+    "speedtrap": ("Radar speed trap", 12, "Click cars going OVER the 35 mph limit to pull them over"),
+    "chase": ("Foot chase", 4, "SPACE / UP / click to jump obstacles and catch the suspect"),
+    "lineup": ("Suspect lineup", 8, "Click the suspect wearing what the witness describes (or press 1-5)"),
     "dispatch": ("Dispatch", 16, "Send the right unit: 1 Patrol · 2 SWAT · 3 Ambulance · 4 Animal control"),
     "parking": ("Parking enforcement", 14, "Ticket cars by a hydrant, on a red curb or at a red (expired) meter"),
     # Genitopia Fire Dept calls
@@ -81,6 +82,9 @@ class JobGamesMixin:
     def jg_perf(self):
         g = self.jg
         target = GAMES[g["game"]][1]
+        if getattr(self, "academy_dept", None):        # cadets are graded on a gentler curve
+            target = max(1, round(target * ACADEMY_CURVE))
+            return max(0.0, min(1.0, (g["score"] - g["miss"] * 0.25) / target))
         if g["game"] == "trade":
             return max(0.0, min(1.0, g["profit"] / target))
         if g["game"] == "trim":
@@ -1010,7 +1014,7 @@ class JobGamesMixin:
         if g["y"] >= 0:
             g["vy"] = 0.0
         g["dist"] += 7
-        g["gap"] -= 1.3 + bonus(self.gs, "speed") * 0.8
+        g["gap"] -= 1.6 + bonus(self.gs, "speed") * 0.8
         if now >= g["next"]:
             g["obs"].append({"x": U.W + 40, "kind": rng.choice(["trash", "hydrant", "crate", "dog"])})
             g["next"] = now + rng.randint(700, 1400)
@@ -1020,7 +1024,7 @@ class JobGamesMixin:
         for o in list(g["obs"]):
             if abs(o["x"] - px) < 34 and g["y"] > -40:
                 g["obs"].remove(o)
-                g["gap"] += 90
+                g["gap"] += 60
                 self.jg_flash("OOF! You tripped!", False)
         g["obs"] = [o for o in g["obs"] if o["x"] > -60]
         if g["gap"] <= 40:
@@ -1073,11 +1077,8 @@ class JobGamesMixin:
         g, rng = self.jg, self.jg["rng"]
         skins, hairs = list(BODY_COLORS), [h for h in HAIR_COLORS if h != "Gray"]
         accs = ["cap", "sunglasses", "tophat", "bowtie", "headband", "glasses", "cowboyhat"]
-        people = []
-        while len(people) < 5:
-            c = Character(rng.choice(("penis", "vagina")), "S", rng.choice(skins), rng.choice(hairs), rng.choice(accs))
-            if all((c.kind, c.body_color, c.accessory) != (p.kind, p.body_color, p.accessory) for p in people):
-                people.append(c)
+        people = [Character(rng.choice(("penis", "vagina")), "S", rng.choice(skins), rng.choice(hairs), acc)
+                  for acc in rng.sample(accs, 5)]          # five different hats/glasses: the clue is always visible
         g["people"], g["guilty"] = people, rng.randrange(5)
         p = people[g["guilty"]]
         acc = {"cap": "a blue cap", "sunglasses": "sunglasses", "tophat": "a top hat", "bowtie": "a bow tie",
@@ -1087,7 +1088,7 @@ class JobGamesMixin:
         g["t0"] = pygame.time.get_ticks()
 
     def jg_update_lineup(self):
-        if pygame.time.get_ticks() - self.jg["t0"] > 7000:
+        if pygame.time.get_ticks() - self.jg["t0"] > 9000:
             self.jg_miss("Too slow. The witness went home.")
             self._new_lineup()
 

@@ -249,7 +249,7 @@ def hook_up(gs: GameState, p: Partner, method: str) -> str | None:
 
     from .cycle import fertility
     risk = PREGNANCY_RISK[method] * (fertility(gs) if gs.is_carrier else 1.0)
-    if can_conceive(gs, p) and gs.conception is None and gs.rng.random() < risk:
+    if can_conceive(gs, p) and gs.conception is None and gs.baby is None and gs.rng.random() < risk:
         gs.conception = Conception(day=gs.day, partner=p.name)  # hidden!
 
     gs.date = None

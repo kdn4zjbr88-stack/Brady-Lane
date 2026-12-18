@@ -135,6 +135,7 @@ BUILDINGS = [
              (230, 80, 140)),
     Building("chapel", "Genitopia Chapel", Rect(2840, 1880, 320, 380), (248, 246, 240), (120, 90, 160), "top"),
     Building("gym", "Pump House Gym", Rect(3200, 1880, 260, 300), (85, 85, 95), (210, 60, 50), "top"),
+    Building("bushes", "The Bushes", Rect(2425, 1000, 170, 150), (90, 140, 80), (60, 100, 55), "top"),
     Building("fire", "Fire Dept", Rect(2345, 330, 250, 290), (205, 70, 60), (120, 35, 35), "bottom"),
     Building("police", "Genitopia PD", Rect(3050, 3612, 410, 250), (75, 95, 145), (30, 40, 75), "top"),
     Building("barber", "Short & Curlies", Rect(2300, 1880, 280, 250), (240, 232, 236), (40, 60, 120), "top",
@@ -521,6 +522,30 @@ def _fire():
         _spot("fd_academy", Rect(560, 470, 280, 180), "Fire Academy training", 20)])
 
 
+def _bushes():
+    from .bushes import LOTS, SIZE, door_pos
+    furn = [Furniture(Rect(*lot.rect), f"house:{lot.key}", occlude=True) for lot in LOTS]
+    spots = []
+    for lot in LOTS:
+        x, y = door_pos(lot)
+        spots.append(Hotspot(f"lot:{lot.key}", Rect(x - 70, y - 45, 140, 90), lot.name))
+    return Room("bushes", "The Bushes", SIZE, "neighborhood", (90, 140, 80), (110, 630), furn, spots)
+
+
+def _kidhome():
+    couch, table, toys = Rect(380, 420, 300, 90), Rect(760, 200, 220, 110), Rect(120, 420, 160, 110)
+    return Room("kidhome", "Family home", (1100, 700), "wood", (230, 215, 200), (550, 640), [
+        F(330, 300, 420, 220, "rug", solid=False),
+        Furniture(couch, "couch"),
+        F(430, 120, 220, 36, "tv"),
+        Furniture(table, "table"),
+        Furniture(toys, "toybox"),
+        F(60, 120, 140, 60, "dresser"),
+        F(1000, 600, 44, 44, "plant"),
+    ], [_spot("kid:chat", couch, "Living room", 50), _spot("kid:dinner", table, "Dining table", 50),
+        _spot("kid:babysit", toys, "Toy corner", 50)])
+
+
 ROOMS = {r.key: r for r in (
     _home(), _club(), _diner(), _office(), _pharmacy(), _clinic(), _studio(), _apartment(), _ballpark(), _hardware(),
     _shop("jeweler", "Rock Solid Jewelers", "tile", (40, 40, 52), "counter_glass", "Rock Solid Jewelers", "goldie",
@@ -531,7 +556,10 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy(), _barber(), _police(), _fire())}
+    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy(), _barber(), _police(), _fire(), _bushes(), _kidhome())}
 for _room in ROOMS.values():
     w, h = _room.size
+    if _room.key == "bushes":                 # the neighborhood's way out is the west end of its street
+        _room.hotspots.append(Hotspot("exit", Rect(0, 560, 90, 140), "Back to Genitopia"))
+        continue
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

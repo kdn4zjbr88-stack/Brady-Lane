@@ -723,9 +723,10 @@ def _paint_kid(b: Baby, k, crying, frame):
     hair = HAIR_COLORS[b.hair]
     shirt = ONESIE_COLORS[b.onesie]
     kid = b.stage >= 3
-    leg = 46 if kid else 26
+    teen = b.stage >= 4
+    leg = 70 if teen else 46 if kid else 26
     pants = (70, 80, 120) if kid else shade(shirt, 0.8)
-    body_y, body_h = -(leg + 30), 58 if kid else 46
+    body_y, body_h = -(leg + 30), 74 if teen else 58 if kid else 46
     head_y = body_y - body_h / 2 - (34 if kid else 30)
     for side in (-1, 1):                                    # legs and shoes
         lift, dx = _leg_pose(frame, side)

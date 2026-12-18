@@ -306,6 +306,12 @@ def _building(s, b: Building, plain=False):
         grad(s, pole, (250, 250, 250), (215, 215, 220), 8)
         for y in range(pole.y, pole.bottom, 9):
             pygame.draw.line(s, (220, 50, 60), (pole.x + 2, y), (pole.right - 2, y + 7), 3)
+    if b.key == "bushes":                       # a hedge arch: the gate to the fancy neighborhood
+        alpha_rect(s, (0, 0, 0, 0), r)
+        for x in range(r.x, r.right, 20):
+            ball(s, (70, 130, 60), (x + 10, r.y + 20), 22, steps=6)
+        ball(s, (70, 130, 60), (r.x + 10, r.centery), 26, steps=6)
+        ball(s, (70, 130, 60), (r.right - 10, r.centery), 26, steps=6)
     if b.key == "fire":                         # big red engine-bay doors
         for i in range(2):
             bay = pygame.Rect(face.x + 16 + i * (face.w - 32) // 2, face.y + 20, (face.w - 48) // 2, face.h - 24)
@@ -532,6 +538,8 @@ def _floor(s, room: Room, rng):
         noise(s, (0, 0, w, h), (60, 63, 70), 0.15, w * h // 20, rng, (0.5, 1.2))
     elif kind == "deck":
         _deck_floor(s, w, h, rng)
+    elif kind == "neighborhood":
+        _neighborhood(s, room, rng)
     elif kind == "barber":
         size = 40
         for y in range(0, h, size):
@@ -1040,7 +1048,8 @@ def room_surface(room: Room, upgrades=()):
         s = pygame.Surface(room.size)
         rng = random.Random(room.key)
         _floor(s, room, rng)
-        _walls(s, room)
+        if room.floor != "neighborhood":
+            _walls(s, room)
         for f in sorted(room.furniture, key=lambda f: (f.solid, f.rect.bottom)):
             if f.present(upgrades):
                 paint_furniture(s, f.kind_for(upgrades), f.rect, rng)
@@ -1414,8 +1423,50 @@ def _deck_floor(s, w, h, rng):
             pygame.draw.circle(s, (100, 80, 60), (x + 6, y + 9), 2)
 
 
+def _neighborhood(s, room, rng):
+    """The Bushes: lush lawns, a tree-lined street, driveways up to every house."""
+    from .bushes import LOTS, ROAD_Y, door_pos
+    w, h = room.size
+    s.fill((100, 160, 85))
+    for _ in range(4000):
+        x, y = rng.randint(0, w), rng.randint(0, h)
+        pygame.draw.line(s, shade((100, 160, 85), rng.uniform(0.85, 1.15)), (x, y), (x, y - rng.randint(3, 6)), 2)
+    y0, y1 = ROAD_Y
+    pygame.draw.rect(s, (190, 186, 178), (0, y0 - 26, w, 26))
+    pygame.draw.rect(s, (190, 186, 178), (0, y1, w, 26))
+    pygame.draw.rect(s, (72, 72, 80), (0, y0, w, y1 - y0))
+    for x in range(0, w, 90):
+        pygame.draw.rect(s, (235, 235, 235), (x, (y0 + y1) // 2 - 3, 46, 6), border_radius=3)
+    for lot in LOTS:
+        x, y = door_pos(lot)
+        top, bottom = (lot.rect[1] + lot.rect[3], y0 - 26) if lot.door == "bottom" else (y1 + 26, lot.rect[1])
+        pygame.draw.rect(s, (200, 196, 188), (x - 40, min(top, bottom), 80, abs(bottom - top)))
+    for x in range(60, w, 240):                                  # street trees
+        for ty in (y0 - 60, y1 + 70):
+            if not any(pygame.Rect(l.rect).inflate(40, 40).collidepoint(x, ty) for l in LOTS):
+                _tree(s, x, ty, random.Random(x + ty))
+    for hx in range(0, w, 34):                                   # the namesake hedges along the edges
+        for hy in (18, h - 18):
+            ball(s, (60 + rng.randint(-8, 8), 120 + rng.randint(-10, 10), 58), (hx, hy), 22, steps=6)
+    sign = pygame.Rect(20, y0 - 120, 200, 64)
+    soft_shadow(s, sign, (4, 6), 70, 8, 2)
+    grad(s, sign, (70, 120, 65), (45, 85, 45), 10)
+    t = font(24).render("THE BUSHES", True, (250, 245, 220))
+    s.blit(t, t.get_rect(center=sign.center))
+
+
 def paint_extra(s, kind, r, rng) -> bool:
     """Furniture for the grocery, car dealership and naval station. True if handled."""
+    if kind.startswith("house:"):
+        from .bushes import LOT_BY_KEY
+        lot = LOT_BY_KEY[kind[6:]]
+        _building(s, Building(lot.key, lot.name, r, lot.wall, lot.roof, lot.door))
+        return True
+    if kind == "toybox":
+        grad(s, r, (220, 120, 80), (170, 85, 55), 10)
+        for i, c in enumerate(((240, 80, 80), (80, 150, 240), (250, 210, 70), (120, 200, 110))):
+            ball(s, c, (r.x + 25 + i * 36, r.y + 10), 14, steps=5)
+        return True
     if kind == "checkout":
         grad(s, r, (90, 150, 80), (60, 110, 55), 6)
         grad(s, (r.x + 10, r.y + 6, r.w * 0.55, 18), (60, 60, 64), (40, 40, 44), 4)          # conveyor

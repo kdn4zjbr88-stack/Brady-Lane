@@ -7,7 +7,7 @@ service points toward promotion; each rank pays more. Years of service build a p
 from __future__ import annotations
 
 ACADEMY_SESSIONS = 3
-PASS_MARK = 0.5
+PASS_MARK = 0.45
 RANK_PAY = 15
 THRESHOLDS = [0, 5, 12, 20, 30, 42, 56, 72]
 

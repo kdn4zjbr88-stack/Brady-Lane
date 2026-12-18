@@ -10,7 +10,7 @@ from typing import Callable
 
 import pygame
 
-from . import (actions, baby, baseball, body, booze, traits, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
+from . import (actions, baby, baseball, body, booze, bushes, family, traits, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
                scenery, shops, stocks, texting, university, upgrades)
 from .art import draw_baby, draw_character, draw_pet, shade
 from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, HAIR_COLORS,
@@ -494,7 +494,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
     def warp(self, room, pos=None):
         self.room = room
         self.popup = None
-        self.me.x, self.me.y = pos if room == "town" else ROOMS[room].spawn
+        self.me.x, self.me.y = pos if pos is not None else ROOMS[room].spawn
         self.bb.x, self.bb.y = self.me.x - 40, self.me.y + 4
         for i, w in enumerate(self.pw):
             w.x, w.y = self.me.x + 40 + i * 34, self.me.y + 8
@@ -936,6 +936,10 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 return Popup(b.name, [Option("Closed", "Come back in the morning", None)])
             if b.key == "casino" and gs.slot == 0:
                 return Popup(b.name, [Option("Closed", "Opens in the afternoon", None)])
+            if b.key == "home" and gs.home_lot:
+                lot = bushes.LOT_BY_KEY[gs.home_lot]
+                return Popup("Your old place", [Option("Someone else lives here now",
+                                                        f"Your home is {lot.name} in The Bushes", None)])
             if b.key == "apartments" and not (gs.date and gs.date_place == "apartments"):
                 return Popup(b.name, [Option("Locked", "Nobody's expecting you. Text a match.", None)])
             sub = ""
@@ -973,8 +977,21 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if key in ("navy_recruit", "helm", "periscope", "navyjet"):
             return self.navy_popup(key, spot)
         if key == "exit":
+            if self.room == "home" and gs.home_lot:
+                lot = bushes.LOT_BY_KEY[gs.home_lot]
+                return Popup("Exit", [Option("Leave", "Out to The Bushes",
+                                             lambda: self.warp("bushes", bushes.door_pos(lot)))])
+            if self.room == "kidhome":
+                kid = family.find(gs, getattr(self, "visit_kid", ""))
+                pos = bushes.door_pos(bushes.LOT_BY_KEY[kid.lot]) if kid and kid.lot else None
+                return Popup("Exit", [Option("Say goodbye", "Back out to The Bushes",
+                                             lambda: self.warp("bushes", pos))])
             b = BUILDING_BY_KEY[self.room]
             return Popup("Exit", [Option("Leave", f"Back to {TOWN_NAME}", lambda: self.warp("town", b.outside_spot))])
+        if key.startswith("lot:"):
+            return self.lot_popup(key[4:])
+        if key.startswith("kid:"):
+            return self.kidhome_popup(key[4:])
         simple = {
             "mirror": ("Mirror", "Check yourself out", "See your charm", A.mirror),
             "snack": ("Fridge", "Grab a snack", f"${A.SNACK_PRICE} · +20 fullness", A.snack),
@@ -1263,6 +1280,55 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             return self.frisky(p, "apartments")
         return None
 
+    def lot_popup(self, key):
+        gs = self.gs
+        lot = bushes.LOT_BY_KEY[key]
+        who = bushes.occupant(gs, key)
+        if who == "you":
+            opts = [Option("Go inside", "Home sweet home", lambda: self.warp("home"))]
+            if gs.home_mode == "own":
+                debt = bushes.owed(gs)
+                opts.append(Option("Sell the house", f"${bushes.sale_value(gs):,} after fees · ${debt:,} still owed on "
+                                   "the mortgage · move back downtown", self.do(bushes.move_out)))
+            else:
+                opts.append(Option("End the lease", f"Get your ${lot.rent * bushes.DEPOSIT_WEEKS:,} deposit back · "
+                                   "move back downtown", self.do(bushes.move_out)))
+            return Popup(lot.name, opts, text=f"You {'own' if gs.home_mode == 'own' else 'rent'} this house. {lot.blurb}.")
+        if who:
+            kid = family.find(gs, who)
+            return Popup(f"{who}'s house", [Option(f"Visit {who}", "Knock knock!", lambda: self.visit(kid))],
+                         text=f"{lot.name}. Closeness with {who}: {int(kid.closeness)}/100")
+        owner = gs.home_mode == "own"
+        opts = [Option(f"Buy for ${lot.price:,}", f"${bushes.down_payment(lot) + bushes.CLOSING_COSTS:,} at closing "
+                       f"(20% down + fees), then ${bushes.mortgage_weekly(lot):,}/wk mortgage + ${lot.tax}/wk tax",
+                       self.do(bushes.buy, key) if not owner else None),
+                Option(f"Rent for ${lot.rent:,}/week", f"${bushes.deposit(lot):,} up front (first week + deposit)",
+                       self.do(bushes.rent, key) if not owner else None)]
+        return Popup(f"{lot.name}: for sale or rent", opts,
+                     text=f"{lot.blurb}. Mortgage: {bushes.MORTGAGE_WEEKS} weekly payments. Miss them and the bank "
+                          "takes it back.")
+
+    def visit(self, kid):
+        self.visit_kid = kid.name
+        self.warp("kidhome")
+
+    def kidhome_popup(self, what):
+        gs = self.gs
+        kid = family.find(gs, getattr(self, "visit_kid", ""))
+        if not kid:
+            return None
+        if what == "chat":
+            opts = [Option(f"Catch up with {kid.name}", "+Closeness, +Mood", self.do(family.chat, kid)),
+                    Option("Help them out ($100)", "+Closeness", self.do(family.give_money, kid))]
+            partner = f" Partner: {kid.partner['name']}." if kid.partner else " Still single."
+            return Popup(kid.name, opts, text=f"Your grown-up {kid.kind} kid. Closeness {int(kid.closeness)}/100.{partner}")
+        if what == "dinner":
+            return Popup("Dining table", [Option("Family dinner", "+Closeness, a home-cooked meal",
+                                                 self.do(family.dinner, kid))])
+        names = ", ".join(g.name for g in kid.grandkids) or "no grandkids yet"
+        return Popup("Toy corner", [Option("Babysit the grandkids", names,
+                                           self.do(family.babysit, kid) if kid.grandkids else None)])
+
     def civic_popup(self, key, spot):
         from . import civic
         gs = self.gs
@@ -1350,12 +1416,12 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         b = gs.baby
         if b and not b.in_crib:
             food = {0: f"{gs.formula} bottles", 1: f"{gs.formula} bottles",
-                    2: f"{gs.baby_food} jars / {gs.formula} bottles", 3: "meal kit or $6"}[b.stage]
+                    2: f"{gs.baby_food} jars / {gs.formula} bottles", 3: "meal kit or $6", 4: "meal kit or $6"}[b.stage]
             opts.append(Option(f"Feed {b.name}", food, self.close_after(self.do(baby.feed))))
             if not baby.potty_trained(b):
                 opts.append(Option("Change diaper", f"{gs.diapers} diapers" + (" · NEEDS IT" if b.diaper > 65 else ""),
                                    self.close_after(self.do(baby.change))))
-            opts.append(Option(["Cuddle & rock", "Play peekaboo", "Play with blocks", "Play catch"][b.stage],
+            opts.append(Option(["Cuddle & rock", "Play peekaboo", "Play with blocks", "Play catch", "Shoot hoops"][b.stage],
                                "+Happiness, +Mood", self.close_after(self.do(baby.play))))
             if b.stage >= 2:
                 opts.append(Option("Homework help" if baby.age(gs) >= baby.SCHOOL_AGE else "Read a story",
@@ -1462,6 +1528,26 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                                                                          SPOUSE_SPOT[1] - oy - 132)))
         if self.room == "ballpark":
             drawables.append((0, lambda: self.draw_scoreboard(ox, oy)))
+        if self.room == "bushes":
+            for lot in bushes.LOTS:
+                x, y = bushes.door_pos(lot)
+                who = bushes.occupant(gs, lot.key)
+                label = ("HOME SWEET HOME" if who == "you" else f"{who}'s house" if who
+                         else f"FOR SALE ${lot.price // 1000}K · RENT ${lot.rent}/wk")
+                drawables.append((y - 40, lambda x=x, y=y, label=label, who=who: self.lot_sign(x + 100, y - 30, label, who)))
+        if self.room == "kidhome":
+            kid = family.find(gs, getattr(self, "visit_kid", ""))
+            if kid:
+                person(kid.look, 500, 400)
+                drawables.append((401, lambda: self.name_tag(kid.name, 500 - ox, 400 - oy - 132)))
+                if kid.partner:
+                    pl = kid.partner_look
+                    person(pl, 640, 400)
+                    drawables.append((401, lambda: self.name_tag(pl.name, 640 - ox, 400 - oy - 132)))
+                for i, gk in enumerate(kid.grandkids):
+                    x, y = 170 + i * 60, 580
+                    drawables.append((y, lambda gk=gk, x=x, y=y: draw_baby(s, gk, (x - ox, y - oy), BABY_SCALE,
+                                                                           self.ticks)))
         if self.room == "exchange":
             drawables.append((0, lambda: self.draw_ticker(ox, oy)))
         if self.room == "petshop":                      # pets on display in their cages
@@ -1524,6 +1610,13 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         t2 = F(11).render(nxt, True, (250, 250, 250))
         self.screen.blit(t1, t1.get_rect(center=(r.centerx, r.y + 18)))
         self.screen.blit(t2, t2.get_rect(center=(r.centerx, r.y + 40)))
+
+    def lot_sign(self, x, y, label, who):
+        t = F(12).render(label, True, (255, 255, 255))
+        r = t.get_rect(center=(x - self.camera()[0], y - self.camera()[1]))
+        col = (60, 130, 80, 220) if who == "you" else (60, 80, 140, 220) if who else (170, 50, 60, 220)
+        scenery.alpha_rect(self.screen, col, r.inflate(14, 8), 6)
+        self.screen.blit(t, r)
 
     def name_tag(self, name, x, y):
         t = F(13).render(name, True, (255, 255, 255))

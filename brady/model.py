@@ -289,6 +289,9 @@ class GameState:
     academy_day: dict = field(default_factory=dict)   # dept -> day of last session
     civic_points: dict = field(default_factory=dict)  # dept -> service points (promotions)
     civic_rank: dict = field(default_factory=dict)    # dept -> rank index
+    home_lot: str = ""                          # your house in The Bushes ("" = the downtown place)
+    home_mode: str = ""                         # "own" or "rent"
+    grown: list = field(default_factory=list)   # family.GrownKid: your kids after they turn 18
     on_deployment: bool = False
     career_scores: list = field(default_factory=list)     # every real mission's score, for special forces
     branch_deployments: dict = field(default_factory=dict)  # "army"/"navy" -> deployments completed
@@ -584,6 +587,8 @@ class GameState:
         body_new_day(self)
         from .baby import new_day as baby_new_day
         baby_new_day(self)
+        from .family import new_day as family_new_day
+        family_new_day(self)
         from .booze import new_day as booze_new_day
         booze_new_day(self)
         self._pregnancy_day()

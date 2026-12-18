@@ -7,7 +7,7 @@ from typing import Callable
 from .model import GameState, Partner
 
 # Free spots on sidewalks / lawns where an event can appear (town coordinates).
-EVENT_SPOTS = [(660, 700), (1100, 700), (1460, 700), (1960, 700), (2480, 920),
+EVENT_SPOTS = [(660, 700), (1100, 700), (1460, 700), (1960, 700),
                (1140, 930), (700, 920), (1450, 1400), (2200, 920), (120, 930)]
 
 

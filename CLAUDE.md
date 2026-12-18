@@ -45,6 +45,15 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   food jars, meals), diapers (buy at pharmacy/grocery; potty training ends them), happiness, health, sickness,
   pediatric checkups at the clinic every few days, milestones, birthdays/parties, babysitter, school at age 5,
   Family Services on neglect (hunger, dirty diapers, missed doctors). Partner only helps overnight. Art `_paint_kid`.
+- Kids: teen stage at 13 (156 days). At 18 (baby.ADULT_AGE=216 days) `family.come_of_age` turns them into an adult
+  penis or vagina (GrownKid in gs.grown), they move into a free lot in The Bushes; they may find a partner and have
+  grandkids (family.new_day); visit their "kidhome" room (chat, dinner, help with money, babysit). Only one kid at a
+  time: no conception while gs.baby exists.
+- `bushes.py` The Bushes neighborhood (town gate building "bushes" -> outdoor room "bushes" with 8 LOTS): buy (20%
+  down + closing, 52 weekly mortgage payments incl. interest, property tax/HOA bills) or rent (deposit + weekly);
+  gs.home_lot makes that house's door lead to the "home" room (old downtown home closed). Sell/end lease moves you
+  back downtown; foreclosure after 5 days overdue, eviction from Bushes rent after 4.
+- Academies are graded on a curve (ui_jobs ACADEMY_CURVE, PASS_MARK 0.45); lineup suspects all wear different items.
 - Trait training: `traits.train(gs, key, xp)` (gs.trait_xp, xp_needed grows per level, max 10); SESSIONS
   (tutor/library at university, lift/cardio/sprints at gym, facial at boutique, darts at bar) plus practice in
   existing activities and JOB_TRAINS per job. T key shows trait progress.
@@ -113,7 +122,10 @@ Owner plays on a Mac via the browser link; keep everything playable there.
     innate traits + more playable baseball (tryouts, timing meter).
 18. Train traits (tutors, lifting, practice...), a baby that depends on you (diapers, feeding, checkups) and grows up,
     and no more 100-day limit: an open-ended normal life.
+19. Police academy made passable, kids become teens then adults (penis/vagina) at 18 with their own homes, partners and
+    grandkids to visit, and The Bushes neighborhood with real-house mortgages / rent.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.
-- Menstrual cycle is compressed to 10 days; could be lengthened now that the game is 100 days.
+- Menstrual cycle is compressed to 10 days; could be lengthened now that the game is open-ended.
+- Exterior house upgrades are still drawn on the downtown home only (not on a Bushes house).

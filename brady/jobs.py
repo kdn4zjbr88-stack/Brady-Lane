@@ -65,6 +65,12 @@ JOBS = {
                  minigame="mission:cqb"),
     "seal": Job("seal", "Navy SEAL", "navy", 200, (0, 1), 0,
                 {"energy": -22, "hygiene": -12, "mood": 6}, "Ship-boarding drills at sea", minigame="mission:vbss"),
+    "police": Job("police", "Police officer", "police", 85, (0, 1, 2), 0,
+                  {"energy": -16, "hygiene": -8, "mood": 3}, "A different duty every day · public pension",
+                  minigame="daily:police"),
+    "firefighter": Job("firefighter", "Firefighter", "fire", 85, (0, 1, 2), 0,
+                       {"energy": -20, "hygiene": -18, "mood": 5}, "A different call every day · public pension",
+                       minigame="daily:fire"),
     "cashier": Job("cashier", "Grocery cashier", "grocery", 45, (0, 1, 2), 0,
                    {"energy": -12, "mood": -2}, "Take home a free meal kit", minigame="scan"),
     "salesman": Job("salesman", "Car salesperson", "dealer", 60, (0, 1), 40,
@@ -92,7 +98,8 @@ def employer(key: str) -> str:
 
 def employer_name(emp: str) -> str:
     from .world import ROOMS
-    return {"army": "the Army", "navy": "the Navy", "pier": "Bayside Fisheries"}.get(
+    return {"army": "the Army", "navy": "the Navy", "pier": "Bayside Fisheries", "police": "Genitopia PD",
+            "fire": "Genitopia Fire Dept"}.get(
         emp, ROOMS[emp].name if emp in ROOMS else emp)
 
 
@@ -101,7 +108,7 @@ def pension_for(gs, emp: str) -> int:
     n = gs.tenure.get(emp, 0)
     if n < PENSION_VEST or emp in gs.pension_forfeit:
         return 0
-    rate = PENSION_PER_SHIFT * (MILITARY_PENSION if emp in ("army", "navy") else 1)
+    rate = PENSION_PER_SHIFT * (MILITARY_PENSION if emp in ("army", "navy", "police", "fire") else 1)
     return int(min(n, PENSION_MAX_SHIFTS) * rate)
 
 
@@ -150,8 +157,9 @@ def retire(gs) -> str | None:
 
 def pay_for(gs) -> int:
     job = JOBS[gs.job]
+    from .civic import rank_pay
     from .military import RANK_PAY, rank_index
-    return job.pay + RAISE * (gs.shifts // RAISE_EVERY) + RANK_PAY * rank_index(gs)
+    return job.pay + RAISE * (gs.shifts // RAISE_EVERY) + RANK_PAY * rank_index(gs) + rank_pay(gs)
 
 
 def apply(gs, key: str) -> str | None:
@@ -159,6 +167,11 @@ def apply(gs, key: str) -> str | None:
     if gs.job == key:
         return "You already work here."
     from .military import SPECIAL, SPECIAL_NAME, join_special, special_missing
+    from .civic import DEPTS, JOB_DEPT, graduated
+    if key in JOB_DEPT and not graduated(gs, JOB_DEPT[key]):
+        d = DEPTS[JOB_DEPT[key]]
+        return (f"You have to pass the {d['academy']} first "
+                f"({gs.academy.get(JOB_DEPT[key], 0)}/3 sessions). Sign up at the front desk.")
     if key in SPECIAL:
         missing = special_missing(gs, key)
         if missing:
@@ -261,6 +274,8 @@ def work(gs, performance: float | None = None) -> str | None:
     gs.tenure[emp] = gs.tenure.get(emp, 0) + 1
     if gs.tenure[emp] == PENSION_VEST and emp not in gs.pension_forfeit:
         extra += f" Your pension at {employer_name(emp)} is now VESTED (${pension_for(gs, emp)}/week once you leave)!"
+    from .civic import after_shift
+    after_shift(gs, performance)
     from .military import MILITARY_JOBS
     if job.key in MILITARY_JOBS:
         from .military import add_service

@@ -162,7 +162,7 @@ def _door_rect(b: Building):
 
 
 def window_rects(b: Building):
-    if b.key in ("ballpark", "base", "bowl"):
+    if b.key in ("ballpark", "base", "bowl", "fire"):
         return []
     roof, face = _layout(b)
     door = _door_rect(b).inflate(70, 30)
@@ -306,6 +306,18 @@ def _building(s, b: Building, plain=False):
         grad(s, pole, (250, 250, 250), (215, 215, 220), 8)
         for y in range(pole.y, pole.bottom, 9):
             pygame.draw.line(s, (220, 50, 60), (pole.x + 2, y), (pole.right - 2, y + 7), 3)
+    if b.key == "fire":                         # big red engine-bay doors
+        for i in range(2):
+            bay = pygame.Rect(face.x + 16 + i * (face.w - 32) // 2, face.y + 20, (face.w - 48) // 2, face.h - 24)
+            grad(s, bay, (235, 230, 225), (195, 190, 185), 4)
+            for y in range(bay.y + 10, bay.bottom, 14):
+                alpha_rect(s, (0, 0, 0, 30), (bay.x, y, bay.w, 2))
+        pygame.draw.circle(s, (240, 200, 70), (r.centerx, roof_r.bottom - 14), 14)
+    if b.key == "police":                       # blue light over the door and a badge
+        d = _door_rect(b)
+        pygame.draw.rect(s, (60, 110, 230), (d.centerx - 20, d.y - 22, 40, 12), border_radius=5)
+        pygame.draw.circle(s, (235, 195, 80), (d.right + 40, d.y + 20), 16)
+        pygame.draw.circle(s, (75, 95, 145), (d.right + 40, d.y + 20), 8)
     if b.key == "chapel":                       # little bell tower with a heart on top
         tower = pygame.Rect(r.centerx - 30, roof_r.y - 6, 60, roof_r.h)
         grad(s, tower, (250, 248, 242), (210, 205, 195), 6)
@@ -1482,6 +1494,71 @@ def paint_extra(s, kind, r, rng) -> bool:
         pygame.draw.arc(s, (70, 74, 82), (r.x + 6, r.centery - 10, r.w - 12, r.h // 2 + 6), math.pi, math.tau, 9)
         pygame.draw.line(s, (70, 74, 82), (cx - 24, r.y + 24), (cx + 24, r.y + 24), 7)
         pygame.draw.circle(s, (70, 74, 82), (cx, r.y + 8), 9, 4)
+    elif kind in ("policedesk", "firedesk"):
+        base = (50, 70, 120) if kind == "policedesk" else (170, 50, 45)
+        grad(s, r, shade(base, 1.1), shade(base, 0.75), 6)
+        grad(s, (r.x, r.y, r.w, 16), shade(base, 1.3), shade(base, 1.0), 6)
+        label = "GENITOPIA PD · FRONT DESK" if kind == "policedesk" else "STATION 1 · GENITOPIA FIRE"
+        t = font(12).render(label, True, (245, 235, 200))
+        s.blit(t, t.get_rect(center=(r.centerx, r.centery + 8)))
+        badge = (r.right - 30, r.y + 36)
+        pygame.draw.circle(s, (235, 195, 80), badge, 12)
+        pygame.draw.circle(s, base, badge, 6)
+    elif kind == "cell":
+        grad(s, r, (120, 120, 126), (90, 90, 96), 4)
+        grad(s, r.inflate(-16, -16), (70, 70, 76), (50, 50, 56), 4)
+        grad(s, (r.x + 30, r.bottom - 70, 90, 40), (150, 140, 120), (120, 110, 92), 4)          # bunk
+        for x in range(r.x + 8, r.right - 4, 18):
+            pygame.draw.rect(s, (170, 172, 180), (x, r.y, 6, r.h), border_radius=3)
+    elif kind == "trainingmat":
+        fire = r.w > 270                                     # the fire station's mat is the wider one
+        grad(s, r, (170, 60, 50) if fire else (60, 110, 170), (130, 40, 35) if fire else (40, 80, 130), 10)
+        pygame.draw.rect(s, (240, 240, 240), r.inflate(-20, -20), 3, border_radius=8)
+        t = font(14).render("ACADEMY", True, (255, 255, 255))
+        s.blit(t, t.get_rect(center=r.center))
+    elif kind == "wantedboard":
+        grad(s, r, (200, 170, 120), (170, 140, 95), 4)
+        for i in range(4):
+            card = pygame.Rect(r.x + 8 + i * 48, r.y + 8, 40, r.h - 16)
+            grad(s, card, (250, 245, 230), (225, 218, 200), 2)
+            pygame.draw.circle(s, (120, 90, 70), (card.centerx, card.y + 16), 9)
+            t = font(8).render("WANTED", True, (180, 40, 40))
+            s.blit(t, t.get_rect(center=(card.centerx, card.bottom - 9)))
+    elif kind == "firetruck":
+        alpha_ellipse(s, (0, 0, 0, 60), (r.x, r.bottom - 26, r.w, 36))
+        body = pygame.Rect(r.x, r.y + 60, r.w - 120, r.h - 100)
+        grad(s, body, (225, 55, 45), (160, 30, 25), 10)
+        grad(s, (r.right - 130, r.y + 80, 130, r.h - 120), (230, 60, 50), (165, 32, 28), 14)      # cab
+        grad(s, (r.right - 110, r.y + 92, 80, 40), (170, 210, 235), (100, 140, 170), 6)
+        for x in range(body.x + 20, body.right - 20, 60):                                       # compartments
+            grad(s, (x, body.y + 40, 48, body.h - 70), (200, 205, 212), (150, 155, 165), 4)
+        pygame.draw.rect(s, (235, 235, 235), (body.x, body.y + 20, body.w + 120, 8))
+        for i in range(10):                                                                     # ladder on top
+            pygame.draw.line(s, (200, 200, 205), (r.x + 20 + i * 44, r.y + 40), (r.x + 20 + i * 44, r.y + 58), 4)
+        pygame.draw.line(s, (200, 200, 205), (r.x + 20, r.y + 40), (r.right - 160, r.y + 40), 4)
+        pygame.draw.line(s, (200, 200, 205), (r.x + 20, r.y + 58), (r.right - 160, r.y + 58), 4)
+        for wx in (r.x + 90, r.x + 260, r.right - 80):
+            pygame.draw.circle(s, (30, 30, 32), (wx, r.bottom - 18), 26)
+            pygame.draw.circle(s, (170, 170, 176), (wx, r.bottom - 18), 11)
+        for i, c in enumerate(((255, 60, 60), (70, 120, 255))):
+            pygame.draw.rect(s, c, (r.right - 110 + i * 40, r.y + 66, 30, 12), border_radius=4)
+        t = font(16).render("GENITOPIA FIRE DEPT", True, (255, 230, 120))
+        s.blit(t, t.get_rect(center=(body.centerx, body.y + 30)))
+    elif kind == "firepole":
+        pygame.draw.circle(s, (60, 60, 66), r.center, r.w // 2)
+        pygame.draw.circle(s, (220, 200, 120), r.center, 8)
+    elif kind == "lockers":
+        for i in range(r.w // 30):
+            lk = pygame.Rect(r.x + i * 30, r.y, 28, r.h)
+            grad(s, lk, (150, 160, 175), (110, 118, 130), 3)
+            for y in (lk.y + 10, lk.y + 18):
+                pygame.draw.line(s, (90, 96, 106), (lk.x + 6, y), (lk.right - 6, y), 2)
+    elif kind == "hydrant":
+        alpha_ellipse(s, (0, 0, 0, 60), (r.x, r.bottom - 10, r.w, 14))
+        grad(s, (r.centerx - 14, r.y + 14, 28, r.h - 20), (240, 70, 50), (180, 40, 30), 8)
+        ball(s, (230, 60, 45), (r.centerx, r.y + 14), 14, steps=5)
+        for side in (-1, 1):
+            grad(s, (r.centerx + side * 18 - 6, r.y + 30, 12, 12), (220, 55, 40), (170, 35, 25), 4)
     elif kind == "tattoochair":
         paint_furniture(s, "piercechair", r, rng)
         grad(s, (r.right - 6, r.y + 10, 30, 22), (60, 60, 66), (35, 35, 40), 4)               # ink machine tray

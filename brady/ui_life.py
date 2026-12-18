@@ -499,8 +499,29 @@ class LifeMixin:
 
     def folk_popup(self, i):
         U = _ui()
+        gs = self.gs
         w = self._folk[i]
-        return U.Popup(w.name, [U.Option("Say hi", "A friendly local", self.do(townsfolk.greet, w))])
+        p = townsfolk.partner_for(w)
+        tried = gs.folk_flirts.get(w.name) == gs.day
+
+        def flirt():
+            res = townsfolk.flirt(gs, w)
+            if isinstance(res, str):
+                return self.show_toast(res)
+            if res:
+                spot = pygame.Rect(self.me.x - 80, self.me.y - 80, 160, 160)
+                self.popup = U.Popup(f"{w.name} wants you", [
+                    U.Option("Your place", "Meet in your bedroom at home",
+                             self.close_after(lambda: townsfolk.go_home_with(gs, w, "home"))),
+                    U.Option("Their place", "Head to the Apartments",
+                             self.close_after(lambda: townsfolk.go_home_with(gs, w, "apartments"))),
+                    U.Option("Just get their number", "Adds them to your Spark matches", self.close_after(lambda: None)),
+                ], anchor=spot)
+            self.after_action()
+        return U.Popup(f"{w.name}, {p.age} · {p.vibe}", [
+            U.Option("Say hi", "A friendly local", self.do(townsfolk.greet, w)),
+            U.Option("Flirt", f"Your charm: {gs.charm}" + (" · already tried today" if tried else ""),
+                     flirt if not tried else None)])
 
     def town_folk(self, drawables, view, ox, oy):
         s = self.screen

@@ -10,7 +10,7 @@ from typing import Callable
 
 import pygame
 
-from . import (actions, baseball, body, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
+from . import (actions, baseball, body, booze, traits, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
                scenery, shops, stocks, texting, university, upgrades)
 from .art import draw_baby, draw_character, draw_pet, shade
 from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, GAME_LENGTH_DAYS, HAIR_COLORS,
@@ -177,6 +177,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         for i, name in enumerate(HAIR_COLORS):
             btns[("hair", name)] = Button((OX + 300 + i * 108, 546, 98, 38), name)
         btns[("start",)] = Button((W // 2 - 120, 630, 240, 58), f"Move to {TOWN_NAME}", color=(150, 55, 100))
+        btns[("reroll",)] = Button((W - 250, 640, 210, 44), "Re-roll traits", color=(70, 58, 88), size=16)
         return btns
 
     def backdrop(self):
@@ -209,6 +210,17 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             self.screen.blit(t, t.get_rect(midright=(OX + 285, y)))
         name = F(18).render(f"Name: {self.char.name}_   (type to rename)", True, TEXT)
         self.screen.blit(name, name.get_rect(midleft=(30, 660)))
+        if not getattr(self, "traits_draft", None):
+            self.traits_draft = traits.roll(random.Random())
+        box = pygame.Rect(W - 250, 400, 210, 230)
+        panel(self.screen, box, 200, 14)
+        self.screen.blit(F(16).render("Your natural gifts", True, ACCENT), (box.x + 12, box.y + 10))
+        for i, (k, v) in enumerate(self.traits_draft.items()):
+            y = box.y + 40 + i * 30
+            self.screen.blit(F(13, False).render(traits.TRAITS[k][0], True, TEXT), (box.x + 12, y))
+            scenery.alpha_rect(self.screen, (255, 255, 255, 30), (box.x + 100, y + 4, 96, 10), 5)
+            col = GOOD if v >= 7 else (240, 200, 80) if v >= 4 else BAD
+            scenery.grad(self.screen, (box.x + 100, y + 4, 96 * v / 10, 10), col, shade(col, 0.8), 5)
 
     def click_setup(self, pos):
         for key, b in self.setup_buttons().items():
@@ -222,6 +234,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 self.char.hair_color = key[1]
             elif key[0] == "start":
                 self.start_game()
+            elif key[0] == "reroll":
+                self.traits_draft = traits.roll(random.Random())
 
     def key_setup(self, e):
         if e.key == pygame.K_BACKSPACE:
@@ -233,7 +247,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
 
     def start_game(self):
         self.char.name = self.char.name.strip() or "Brady"
-        self.gs = GameState(character=self.char, rng=random.Random(self.seed))
+        self.gs = GameState(character=self.char, rng=random.Random(self.seed),
+                            traits=dict(getattr(self, "traits_draft", None) or {}))
+        self.gs.say(traits.describe(self.gs))
         self.gs.say(f"Welcome to {TOWN_NAME}, {self.char.name}! Walk with WASD/arrows, P for your phone.")
         self.room = "town"
         self.me = Walker(*BUILDING_BY_KEY["home"].outside_spot)
@@ -397,7 +413,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         return spots
 
     def uniform(self):
-        return military.uniform_for(self.gs)
+        from . import civic
+        return civic.uniform(self.gs) or military.uniform_for(self.gs)
 
     def partner_home(self):
         """Is your live-in partner at home right now (and not already waiting in bed)?"""
@@ -416,6 +433,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         keys = pygame.key.get_pressed()
         dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
+        d = self.gs.drunk
+        if d >= 40 and (dx or dy):                    # stumbling around
+            k = (d - 30) / 80
+            dx += math.sin(self.ticks / 260) * k
+            dy += math.cos(self.ticks / 370) * k * 0.8
         if self.phone_open or not (dx or dy):
             self.me.moving = False
         else:
@@ -494,6 +516,10 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         return run
 
     def after_action(self):
+        if self.gs.blackout:
+            self.gs.blackout = False
+            self.popup = None
+            self.warp("home")
         if self.gs.game_over:
             self.scene = "over"
         elif self.gs.baby_needs_setup:
@@ -572,7 +598,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             if gs.job == job.key:
                 hours = "/".join(("Morn", "Aft", "Eve", "Night")[s] for s in job.slots)
                 ok = gs.slot in job.slots
-                title = f"{military.rank_title(gs)}, {job.title}" if job.key in military.MILITARY_JOBS else job.title
+                from . import civic
+                title = (f"{military.rank_title(gs)}, {job.title}" if job.key in military.MILITARY_JOBS
+                         else civic.rank_title(gs) if job.key in civic.JOB_DEPT else job.title)
                 out.append(Option(f"Work a shift (~${jobs.pay_for(gs)})", f"{title} · {hours} · {jobs.pension_status(gs)}",
                                   self.begin_shift if ok else None))
                 weekly = jobs.pension_for(gs, jobs.employer(job.key))
@@ -598,6 +626,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if err:
             return self.show_toast(err)
         game = jobs.JOBS[gs.job].minigame
+        if game.startswith("daily:"):
+            from . import civic
+            game = civic.duty_today(gs, game[6:])
         if game.startswith("mission:"):
             self.start_mission(game[8:], practice=True, shift=True)
         elif game:
@@ -898,6 +929,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             elif b.key == "ballpark":
                 sub = f"Game tonight vs the {baseball.opponent(gs)}!" if baseball.is_game_day(gs) else f"Ballers {baseball.record(gs)}"
             return Popup(b.name, [Option("Go inside", sub, lambda: self.warp(b.key))])
+        if key in ("pd_desk", "fd_desk", "pd_academy", "fd_academy"):
+            return self.civic_popup(key, spot)
         if key.startswith("folk:"):
             return self.folk_popup(int(key[5:]))
         if key.startswith("bus:"):
@@ -948,7 +981,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if key == "work":
             return Popup("Your desk", self.job_options("office"))
         if key == "bar":
-            return Popup("Bar", [Option("Order a drink", f"${A.DRINK_PRICE} · +Mood", self.do(A.drink)),
+            return Popup("Bar", [Option("Order a drink", f"${A.DRINK_PRICE} · +Mood · gets you tipsy", self.do(A.drink)),
+                                 Option("Round of shots", f"${A.SHOTS_PRICE} · WOOO · gets you drunk fast", self.do(A.shots)),
                                  *self.job_options("club"), *self.chat_option(spot)])
         if key == "eat":
             opts = [Option("Burger meal", f"${A.MEAL_PRICE} · +45 fullness · junk food", self.do(A.eat)),
@@ -1146,11 +1180,20 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                                                                                        if gs.living_together else ""),
                                                 self.do(upgrades.porch_swing))])
         if key == "plate":
+            avg = f"{gs.hits_total / gs.at_bats:.3f}".lstrip("0") if gs.at_bats else ".000"
+            stats = f"Your season: {gs.hits_total} hits in {gs.at_bats} at-bats ({avg})"
+            if not gs.on_ballers:
+                err = baseball.can_tryout(gs)
+                return Popup("Home plate", [Option("Try out for the Ballers",
+                                                   f"{baseball.TRYOUT_PITCHES} pitches · Coach Rod is watching" if not err
+                                                   else err, (lambda: self.start_batting("tryout")) if not err else None)],
+                             text=f"Make the team to play in games. Your athleticism ({traits.get(gs, 'athletic')}/10), "
+                                  f"hand-eye ({traits.get(gs, 'eye')}) and strength ({traits.get(gs, 'power')}) all help.")
             if baseball.game_on(gs) and not gs.played_today:
                 return Popup("Home plate", [Option(f"Play tonight vs the {baseball.opponent(gs)}", "4 at-bats · SPACE to swing",
-                                                   lambda: self.start_batting("game"))])
+                                                   lambda: self.start_batting("game"))], text=stats)
             nxt = baseball.next_game_day(gs)
-            return Popup("Home plate", [Option("No game right now", f"Next game: day {nxt}, evening", None)])
+            return Popup("Home plate", [Option("No game right now", f"Next game: day {nxt}, evening", None)], text=stats)
         if key == "cage":
             return Popup("Batting cage", [Option("Batting practice", f"${baseball.PRACTICE} · 10 pitches",
                                                  lambda: self.start_batting("practice"))])
@@ -1168,6 +1211,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 g.eat_junk(5)
                 g.say("A ballpark hot dog. Mustard everywhere. Perfect.")
             return Popup("Concessions", [Option("Hot dog", "$6 · +30 fullness", self.do(hotdog)),
+                                         Option("Cold beer", f"${A.BEER_PRICE} · +Mood", self.do(A.beer)),
                                          Option("Soda", "$3 · +Hydration", self.do(A.soda)),
                                          *self.job_options("ballpark")])
         if key.startswith("goer:"):
@@ -1183,6 +1227,39 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 return Popup("Their bed", [Option("Nobody here", "Time to head home", None)])
             return self.frisky(p, "apartments")
         return None
+
+    def civic_popup(self, key, spot):
+        from . import civic
+        gs = self.gs
+        dept = "police" if key.startswith("pd") else "fire"
+        d = civic.DEPTS[dept]
+        today = civic.DUTY_NAMES[civic.duty_today(gs, dept)]
+        if key.endswith("academy"):
+            if civic.graduated(gs, dept):
+                return Popup(d["academy"], [Option("You graduated!", "Work shifts at the desk", None)])
+            err = civic.academy_ready(gs, dept)
+            n = gs.academy.get(dept, 0)
+            return Popup(d["academy"], [Option(f"Training session {n + 1}/{civic.ACADEMY_SESSIONS}",
+                                               f"Today: {today.lower()} · pass with 50%+" if not err else err,
+                                               (lambda: self.start_academy(dept)) if not err else None)],
+                         text="One session a day. Athletic (and, for the PD, fast / for the FD, strong) cadets "
+                              "get a little extra credit.")
+        opts = self.job_options(dept)
+        info = [f"Today's duty: {today}"]
+        if civic.dept_of(gs) == dept:
+            nxt = civic.next_rank(gs)
+            info.append(f"Rank: {civic.rank_title(gs)} ({gs.civic_points.get(dept, 0)} pts"
+                        + (f", {nxt[1]} for {nxt[0]})" if nxt else ", top rank!)"))
+            info.append(jobs.pension_status(gs))
+        elif not civic.graduated(gs, dept):
+            info.append(f"{d['academy']}: {gs.academy.get(dept, 0)}/{civic.ACADEMY_SESSIONS} sessions passed "
+                        "(training mat)")
+        return Popup(d["name"], opts + self.chat_option(spot), text="  ·  ".join(info))
+
+    def start_academy(self, dept):
+        from . import civic
+        self.academy_dept = dept
+        self.start_shift(civic.duty_today(self.gs, dept))
 
     def pregnancy_options(self):
         gs, A = self.gs, actions
@@ -1887,11 +1964,19 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 return self.show_toast("Too tired to swing a bat.")
             gs.money -= baseball.PRACTICE
             self.ab = baseball.AtBat("practice")
+        elif mode == "tryout":
+            err = baseball.can_tryout(gs)
+            if err:
+                return self.show_toast(err)
+            self.ab = baseball.AtBat("tryout", pitches_left=baseball.TRYOUT_PITCHES)
         else:
             if not baseball.game_on(gs) or gs.played_today:
                 return self.show_toast("No game right now.")
+            if not gs.on_ballers:
+                return self.show_toast("You're not on the team. Try out at home plate first!")
             self.ab = baseball.AtBat("game")
         self.ab.new_pitch(gs.rng)
+        self.ab.swing_t = -1.0
         self.popup = None
         self.bat_phase, self.bat_t0, self.pitch_t, self.swing_t0 = "windup", pygame.time.get_ticks(), 0.0, None
         self.hit_anim = None
@@ -1910,6 +1995,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             if ab.done:
                 return self.end_batting()
             ab.new_pitch(self.gs.rng)
+            ab.swing_t, ab.timing = -1.0, ""
             self.bat_phase, self.bat_t0, self.pitch_t, self.swing_t0, self.hit_anim = "windup", now, 0.0, None, None
 
     def swing(self):
@@ -1921,7 +2007,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             return
         ab = self.ab
         ab.swung = True
-        outcome = baseball.judge_swing(ab, self.pitch_t)
+        outcome = baseball.judge_swing(ab, self.pitch_t, self.gs)
         baseball.resolve(ab, outcome)
         if outcome in ("homer", "double", "single", "foul"):
             spread = {"homer": 0, "double": 140, "single": 260, "foul": 520}[outcome]
@@ -2020,7 +2106,15 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             r = max(2, 13 * (1 - k * 0.85))
             scenery.ball(s, (250, 250, 245), (x, y), r, light=1.0, dark=0.8, steps=5)
         zone = pygame.Rect(self.PLATE[0] - 60, self.PLATE[1] - 150, 120, 110)
-        scenery.alpha_rect(s, (255, 255, 255, 18), zone, 6)
+        scenery.alpha_rect(s, (255, 255, 255, 28), zone, 6)
+        pygame.draw.rect(s, (255, 255, 255), zone, 2, border_radius=6)
+        if self.bat_phase in ("windup", "pitch"):         # the catcher's mitt shows where it's going
+            tx, ty = self.ball_pos(1.0)
+            col = (120, 230, 140) if ab.is_strike else (255, 120, 100)
+            k = 0.5 + 0.5 * math.sin(now / 120)
+            pygame.draw.circle(s, col, (tx, ty), 16 + 4 * k, 3)
+            lbl = F(13).render("STRIKE" if ab.is_strike else "BALL - let it go", True, col)
+            s.blit(lbl, lbl.get_rect(center=(tx, ty - 30)))
         draw_character(s, gs.character, (OX + 400, 715), 0.95, gs.mood, gs.energy, gs.hygiene, ticks=self.ticks,
                        piercings=gs.piercings, belly=gs.belly_stage, fat=gs.fat_level, muscle=gs.muscle_level,
                        tattoos=gs.tattoos, pubes=body.look(gs))
@@ -2029,9 +2123,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         self.draw_bat(pivot, -2.2 + swing_k * 2.9)
         box = pygame.Rect(16, 16, 330, 132)
         panel(s, box, 200, 14)
-        title = "Batting practice" if ab.mode == "practice" else f"Ballers vs {baseball.opponent(gs)}"
+        title = {"practice": "Batting practice", "tryout": "Ballers tryout"}.get(ab.mode, f"Ballers vs {baseball.opponent(gs)}")
         s.blit(F(18).render(title, True, ACCENT), (box.x + 14, box.y + 10))
-        left = f"Pitches left: {ab.pitches_left}" if ab.mode == "practice" else f"At-bats left: {ab.at_bats_left}"
+        left = f"Pitches left: {ab.pitches_left}" if ab.mode != "game" else f"At-bats left: {ab.at_bats_left}"
+        if ab.mode == "tryout":
+            left += f" · score {baseball.tryout_score(gs, ab):.1f}/{baseball.TRYOUT_PASS:.0f}"
         s.blit(F(16).render(f"Balls {ab.balls} · Strikes {ab.strikes}", True, TEXT), (box.x + 14, box.y + 40))
         s.blit(F(16).render(left, True, TEXT), (box.x + 14, box.y + 64))
         hits = ", ".join(ab.hits) if ab.hits else "no hits yet"
@@ -2045,10 +2141,34 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             r = t.get_rect(center=(W // 2, 360))
             scenery.alpha_rect(s, (0, 0, 0, 120), r.inflate(40, 20), 14)
             s.blit(t, r)
-        hint = F(15, False).render("SPACE or click to swing · time it as the ball reaches you · Esc to leave", True, TEXT)
+        self.draw_timing_meter()
+        hint = F(15, False).render("SPACE or click to swing when the ball hits the GREEN zone · let BALLS go by · Esc to leave",
+                                   True, TEXT)
         hr = hint.get_rect(center=(W // 2, H - 22))
         scenery.alpha_rect(s, (0, 0, 0, 120), hr.inflate(24, 10), 10)
         s.blit(hint, hr)
+
+    def draw_timing_meter(self):
+        """A bar showing the pitch coming in, the sweet spot (wider with better hand-eye) and your swing."""
+        s, ab = self.screen, self.ab
+        bar = pygame.Rect(W // 2 - 260, H - 70, 520, 18)
+        scenery.alpha_rect(s, (0, 0, 0, 140), bar.inflate(12, 12), 10)
+        lo, hi = 0.55, 1.15
+
+        def px(t):
+            return bar.x + (min(hi, max(lo, t)) - lo) / (hi - lo) * bar.w
+        w = baseball.window(self.gs)
+        x0, x1 = px(baseball.SWEET - w * 0.72), px(baseball.SWEET + w * 0.72)
+        scenery.alpha_rect(s, (240, 200, 70, 150), (px(baseball.SWEET - w), bar.y, px(baseball.SWEET + w) - px(baseball.SWEET - w), bar.h), 6)
+        scenery.alpha_rect(s, (90, 220, 120, 230), (x0, bar.y, x1 - x0, bar.h), 6)
+        pygame.draw.line(s, (255, 255, 255), (px(baseball.SWEET), bar.y - 4), (px(baseball.SWEET), bar.bottom + 4), 2)
+        if self.bat_phase == "pitch":
+            pygame.draw.circle(s, (250, 250, 245), (px(self.pitch_t), bar.centery), 8)
+        if ab.swing_t >= 0 and self.bat_phase == "result":
+            sx = px(ab.swing_t)
+            pygame.draw.line(s, (255, 90, 90), (sx, bar.y - 8), (sx, bar.bottom + 8), 4)
+            t = F(16).render(ab.timing.upper(), True, (255, 230, 120) if ab.timing.startswith("perfect") else (255, 255, 255))
+            s.blit(t, t.get_rect(center=(sx, bar.y - 20)))
 
     def key_batting(self, e):
         if e.key in (pygame.K_SPACE, pygame.K_RETURN):
@@ -2138,8 +2258,35 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             getattr(self, f"update_{self.scene}")()
         self.screen.fill(BG)
         getattr(self, f"draw_{self.scene}")(mouse)
+        if self.gs and self.gs.drunk >= 15 and self.scene not in ("setup", "over"):
+            self.drunk_vision()
         self.draw_toast()
         pygame.display.flip()
+
+    def drunk_vision(self):
+        """Seeing double, swaying and a warm haze, stronger the drunker you are."""
+        k = min(1.0, (self.gs.drunk - 10) / 80)
+        t = self.ticks / 1000
+        base = self.screen.copy()
+        sx, sy = math.sin(t * 1.3) * 14 * k, math.cos(t * 0.9) * 8 * k
+        self.screen.fill((0, 0, 0))
+        self.screen.blit(base, (sx, sy))
+        ghost = base.copy()
+        ghost.set_alpha(int(40 + 70 * k))
+        self.screen.blit(ghost, (sx + math.sin(t * 2.1) * 22 * k + 10 * k, sy + math.cos(t * 1.7) * 10 * k))
+        haze = pygame.Surface((W, H), pygame.SRCALPHA)
+        haze.fill((255, 170, 90, int(18 + 40 * k)))
+        self.screen.blit(haze, (0, 0))
+        if k > 0.4:                                   # dark tunnel vision at the edges
+            v = scenery._cache.get(("vignette", W, H))
+            if v is None:
+                v = pygame.Surface((W, H), pygame.SRCALPHA)
+                for i in range(40):
+                    pygame.draw.rect(v, (0, 0, 0, 6), (i * 8, i * 5, W - i * 16, H - i * 10), 14)
+                scenery._cache[("vignette", W, H)] = v
+            v2 = v.copy()
+            v2.set_alpha(int(255 * (k - 0.4) / 0.6))
+            self.screen.blit(v2, (0, 0))
 
     async def run(self):
         while self.running:

@@ -176,6 +176,13 @@ def walk_on(gs) -> str | None:
         return "You're already on a team."
     if not (gs.major or gs.degrees):
         return "Coach Bubba: \"Only GU students can walk on. Enroll at the university first!\""
+    from .traits import bonus
+    if gs.fb_tryout_day == gs.day:
+        return "Coach Bubba: \"You already tried out today. Come back tomorrow.\""
+    gs.fb_tryout_day = gs.day
+    if gs.rng.random() > 0.45 + bonus(gs, "athletic") * 0.8 + bonus(gs, "power") * 0.3:
+        gs.say("Coach Bubba watches you kick. \"...Not yet. Work on that leg and come back tomorrow.\"")
+        return None
     gs.football_role = "college"
     gs.say("You walk on to the GU Fighting Sperm as their new kicker! Games are Saturday afternoons.")
     return None
@@ -184,8 +191,10 @@ def walk_on(gs) -> str | None:
 def tryout(gs) -> str | None:
     if gs.football_role == "pro":
         return "You're already a Tight End."
-    if gs.fg_made < 4:
-        return f"Coach Bubba: \"Make 4 college field goals first. You've made {gs.fg_made}.\""
+    from .traits import get
+    need = 4 - (get(gs, "athletic") - 5) // 2           # natural athletes get noticed sooner
+    if gs.fg_made < need:
+        return f"Coach Bubba: \"Make {need} college field goals first. You've made {gs.fg_made}.\""
     gs.football_role = "pro"
     gs.say("You made the Genitopia Tight Ends! Pro kicker, Sunday afternoons, $250 a game.")
     gs.adjust(mood=25)

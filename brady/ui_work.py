@@ -67,7 +67,11 @@ class WorkMixin:
         """Start the mini-game for your job (or a practice round when you don't work there)."""
         self.popup = None
         self.shift_t0 = pygame.time.get_ticks()
-        self.shift_practice = not (self.gs.job and jobs.JOBS[self.gs.job].minigame == game)
+        expected = jobs.JOBS[self.gs.job].minigame if self.gs.job else ""
+        if expected.startswith("daily:"):
+            from .civic import duty_today
+            expected = duty_today(self.gs, expected[6:])
+        self.shift_practice = expected != game or bool(getattr(self, "academy_dept", None))
         rng = random.Random(self.gs.rng.random())
         self.mg_rng = rng
         from .ui_jobs import GAMES
@@ -95,7 +99,12 @@ class WorkMixin:
     def finish_shift(self, performance, practice_msg):
         gs = self.gs
         performance = max(0.0, min(1.0, performance))
-        if self.shift_practice:
+        dept = getattr(self, "academy_dept", None)
+        if dept:
+            from . import civic
+            self.academy_dept = None
+            civic.academy_done(gs, dept, performance)
+        elif self.shift_practice:
             gs.adjust(mood=4 + int(performance * 8), energy=-8)
             gs.say(practice_msg.format(pct=int(performance * 100)))
             gs.advance()

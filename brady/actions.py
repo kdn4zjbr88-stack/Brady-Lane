@@ -115,8 +115,39 @@ def drink(gs: GameState) -> str | None:
     if gs.money < DRINK_PRICE:
         return f"Drinks are ${DRINK_PRICE}."
     gs.money -= DRINK_PRICE
-    gs.adjust(mood=12, health=-2, fullness=3, hydration=12)
-    gs.say("A strong drink. Your confidence goes up a notch.")
+    gs.adjust(mood=12, health=-2, fullness=3, hydration=6)
+    from .booze import drink as booze
+    booze(gs, 28, "A strong drink. Your confidence goes up a notch.")
+    return None
+
+
+SHOTS_PRICE = 25
+
+
+def shots(gs: GameState) -> str | None:
+    if gs.is_carrier and gs.conception and gs.conception.revealed:
+        return "Rocco: \"Not while you're expecting, hun.\""
+    if gs.money < SHOTS_PRICE:
+        return f"A round of shots is ${SHOTS_PRICE}."
+    gs.money -= SHOTS_PRICE
+    gs.adjust(mood=16, health=-4)
+    from .booze import drink as booze
+    booze(gs, 45, "Rocco lines up the shots. One, two, three... WOOOO!")
+    return None
+
+
+BEER_PRICE = 8
+
+
+def beer(gs: GameState) -> str | None:
+    if gs.is_carrier and gs.conception and gs.conception.revealed:
+        return "Not while you're expecting. Have a soda!"
+    if gs.money < BEER_PRICE:
+        return f"Beer is ${BEER_PRICE}."
+    gs.money -= BEER_PRICE
+    gs.adjust(mood=7, fullness=4)
+    from .booze import drink as booze
+    booze(gs, 18, "An ice-cold beer. Ahhh.")
     return None
 
 
@@ -327,7 +358,8 @@ def salad(gs: GameState) -> str | None:
 def body_report(gs: GameState) -> str:
     fat = ["lean", "a little soft", "chubby", "very chubby"][gs.fat_level]
     mus = ["no visible muscle", "toned", "ripped", "absolutely shredded (veins everywhere)"][gs.muscle_level]
-    return f"Body: {fat}, {mus}."
+    from .traits import summary
+    return f"Body: {fat}, {mus}. Traits: {summary(gs)}."
 
 
 def satisfy_craving(gs: GameState) -> str | None:
@@ -587,7 +619,8 @@ def drink_water(gs: GameState) -> str | None:
     if gs.utilities_off:
         return "No water! Pay your power & water bill."
     gs.adjust(hydration=45)
-    gs.say("A big glass of cold water. Refreshing.")
+    gs.drunk = max(0.0, gs.drunk - 10)
+    gs.say("A big glass of cold water. Refreshing." + (" Your head clears a little." if gs.drunk else ""))
     return None
 
 

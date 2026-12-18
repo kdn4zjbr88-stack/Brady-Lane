@@ -259,6 +259,20 @@ class GameState:
     bait: int = 0
     fish_caught: int = 0
     # pensions: shifts worked at each employer over the whole game
+    traits: dict = field(default_factory=dict)  # innate traits 1-10, see traits.py
+    drunk: float = 0                            # 0-110, see booze.py
+    hangover: bool = False
+    blackout: bool = False
+    on_ballers: bool = False                    # made the team at a tryout
+    at_bats: int = 0
+    hits_total: int = 0
+    tryout_day: int = 0
+    fb_tryout_day: int = 0
+    folk_flirts: dict = field(default_factory=dict)   # townsperson name -> day you flirted
+    academy: dict = field(default_factory=dict)       # "police"/"fire" -> sessions passed
+    academy_day: dict = field(default_factory=dict)   # dept -> day of last session
+    civic_points: dict = field(default_factory=dict)  # dept -> service points (promotions)
+    civic_rank: dict = field(default_factory=dict)    # dept -> rank index
     on_deployment: bool = False
     career_scores: list = field(default_factory=list)     # every real mission's score, for special forces
     branch_deployments: dict = field(default_factory=dict)  # "army"/"navy" -> deployments completed
@@ -294,6 +308,9 @@ class GameState:
         if not self.bills:
             self.bills = starting_bills()
         self.cycle_day = self.rng.randint(1, 10)
+        if not self.traits:
+            from .traits import roll
+            self.traits = roll(self.rng)
         from .stocks import init_market
         if not self.prices:
             init_market(self)
@@ -366,6 +383,9 @@ class GameState:
         c += curb_appeal(self)
         from .body import body_charm
         c += body_charm(self)
+        c += (self.traits.get("looks", 5) - 5) * 2
+        from .booze import charm_bonus as booze_charm
+        c += booze_charm(self)
         if self.wearing:
             from .shops import ACCESSORIES
             c += ACCESSORIES[self.wearing][1]
@@ -422,6 +442,9 @@ class GameState:
             out.append(f"Fight with {_p.name}: make up (phone)")
         elif _p and self.wish and self.wish_day == self.day:
             out.append(f"{_p.name} wants: {WISHES[self.wish][0].lower()}")
+        from .booze import level_name
+        if level_name(self.drunk):
+            out.append(level_name(self.drunk))
         from .transport import insurance_lapsed
         if self.car and insurance_lapsed(self):
             out.append("Car insurance lapsed: can't drive")
@@ -439,6 +462,8 @@ class GameState:
             self._tick()
             from .stocks import tick as market_tick
             market_tick(self)
+            from .booze import tick as booze_tick
+            booze_tick(self)
             self.slot += 1
             if self.slot == 3:
                 from .baseball import simulate_if_missed
@@ -564,6 +589,8 @@ class GameState:
         exterior_day(self)
         from .body import new_day as body_new_day
         body_new_day(self)
+        from .booze import new_day as booze_new_day
+        booze_new_day(self)
         self._pregnancy_day()
         self._check_end()
         if not self.game_over and self.day > GAME_LENGTH_DAYS:

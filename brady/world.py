@@ -135,6 +135,8 @@ BUILDINGS = [
              (230, 80, 140)),
     Building("chapel", "Genitopia Chapel", Rect(2840, 1880, 320, 380), (248, 246, 240), (120, 90, 160), "top"),
     Building("gym", "Pump House Gym", Rect(3200, 1880, 260, 300), (85, 85, 95), (210, 60, 50), "top"),
+    Building("fire", "Fire Dept", Rect(2345, 330, 250, 290), (205, 70, 60), (120, 35, 35), "bottom"),
+    Building("police", "Genitopia PD", Rect(3050, 3612, 410, 250), (75, 95, 145), (30, 40, 75), "top"),
     Building("barber", "Short & Curlies", Rect(2300, 1880, 280, 250), (240, 232, 236), (40, 60, 120), "top",
              (220, 60, 70)),
     Building("grocery", "Meat & Two Veg", Rect(160, 3612, 440, 250), (235, 240, 225), (70, 150, 70), "top",
@@ -145,11 +147,10 @@ BUILDINGS = [
 ]
 BUILDING_BY_KEY = {b.key: b for b in BUILDINGS}
 
-TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (2480, 260), (1140, 620), (2480, 640),
-         (120, 1500), (700, 1460), (1150, 1120), (1420, 1560), (1920, 1580), (2520, 1580),
+TREES = [(120, 120), (640, 160), (1120, 220), (1980, 140), (1140, 620), (120, 1500), (700, 1460), (1150, 1120), (1420, 1560), (1920, 1580), (2520, 1580),
          (1110, 1580), (980, 120), (2440, 1250), (200, 2000), (220, 2380), (1640, 2380),
-         (2440, 2380), (1180, 2300), (3460, 160), (100, 3640), (640, 3800), (3100, 3650), (3300, 3760),
-         (3450, 3620), (1980, 3560), (100, 3200), (2860, 690), (3440, 690), (2860, 1500),
+         (2440, 2380), (1180, 2300), (3460, 160), (100, 3640), (640, 3800), 
+         (1980, 3560), (100, 3200), (2860, 690), (3440, 690), (2860, 1500),
          (3200, 1520), (3460, 1480), (2820, 2420), (3460, 2420), (120, 2800), (120, 3200), (2800, 2800)]
 FOUNTAIN = (1660, 1500, 70)       # x, y, radius
 BENCHES = [(1560, 1430), (1760, 1430), (640, 922)]
@@ -492,6 +493,34 @@ def _navy():
     ])
 
 
+def _police():
+    desk, mat = Rect(500, 150, 300, 70), Rect(880, 380, 260, 200)
+    return Room("police", "Genitopia PD", (1300, 760), "lino", (110, 125, 160), (650, 700), [
+        Furniture(desk, "policedesk", occlude=True),
+        F(60, 120, 260, 220, "cell"),
+        F(80, 420, 150, 70, "desk", occlude=True),
+        F(300, 420, 150, 70, "desk", occlude=True),
+        Furniture(mat, "trainingmat", solid=False),
+        F(1180, 80, 20, 120, "flagpole", solid=False),
+        F(960, 120, 200, 60, "wantedboard", solid=False),
+        F(60, 650, 44, 44, "plant"),
+    ], [_spot("pd_desk", desk, "Front desk", 55, npc="hardwood"),
+        _spot("pd_academy", mat, "Police Academy training", 20)])
+
+
+def _fire():
+    engine, desk, pole = Rect(560, 130, 600, 230), Rect(120, 160, 240, 70), Rect(420, 120, 40, 40)
+    return Room("fire", "Genitopia Fire Dept", (1300, 760), "concrete", (190, 80, 70), (650, 700), [
+        Furniture(engine, "firetruck"),
+        Furniture(desk, "firedesk", occlude=True),
+        Furniture(pole, "firepole", solid=False),
+        F(80, 420, 300, 80, "lockers"),
+        F(560, 470, 280, 180, "trainingmat", solid=False),
+        F(1160, 640, 60, 60, "hydrant"),
+    ], [_spot("fd_desk", desk, "Station desk", 55, npc="blaze"),
+        _spot("fd_academy", Rect(560, 470, 280, 180), "Fire Academy training", 20)])
+
+
 ROOMS = {r.key: r for r in (
     _home(), _club(), _diner(), _office(), _pharmacy(), _clinic(), _studio(), _apartment(), _ballpark(), _hardware(),
     _shop("jeweler", "Rock Solid Jewelers", "tile", (40, 40, 52), "counter_glass", "Rock Solid Jewelers", "goldie",
@@ -502,7 +531,7 @@ ROOMS = {r.key: r for r in (
           [(60, 280, 150, 120, "petcage"), (325, 300, 150, 110, "petcage"), (590, 280, 150, 120, "petcage")]),
     _shop("boutique", "Birthday Suits", "dark", (60, 40, 60), "counter_pink", "Birthday Suits boutique", "vee",
           [(60, 280, 60, 190, "rack"), (680, 280, 60, 190, "rack"), (340, 300, 120, 30, "mirrorwall")]),
-    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy(), _barber())}
+    _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy(), _barber(), _police(), _fire())}
 for _room in ROOMS.values():
     w, h = _room.size
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

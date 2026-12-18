@@ -1153,3 +1153,90 @@ def test_townsfolk_walk_the_sidewalks():
     assert 0 < sum(townsfolk.out_now(w, gs) for w in folk) < len(folk)
     townsfolk.greet(gs, folk[0])
     assert folk[0].name in gs.log[-1]
+
+
+# ---- traits, drinking, townsfolk hookups, police & fire, baseball tryouts -------------------
+def test_traits_are_rolled_and_matter():
+    from brady import baseball, traits
+    for seed in range(20):
+        t = traits.roll(random.Random(seed))
+        assert set(t) == set(traits.TRAITS) and 30 <= sum(t.values()) <= 38
+        assert all(1 <= v <= 10 for v in t.values())
+    gs = GameState(rng=random.Random(22))
+    assert gs.traits
+    gs.traits["looks"] = 5
+    c = gs.charm
+    gs.traits["looks"] = 9
+    assert gs.charm == c + 8
+    gs.traits["eye"] = 9
+    wide = baseball.window(gs)
+    gs.traits["eye"] = 2
+    assert baseball.window(gs) < wide
+
+
+def test_drinking_hangover_and_blackout():
+    from brady import actions, booze
+    gs = GameState(rng=random.Random(23))
+    gs.money = 500
+    actions.drink(gs)
+    assert booze.level_name(gs.drunk) == "Tipsy" and "Tipsy" in gs.symptoms()
+    actions.drink(gs)
+    assert gs.drunk >= 50
+    d = gs.drunk
+    actions.drink_water(gs)
+    assert gs.drunk < d
+    day = gs.day
+    for _ in range(3):
+        actions.shots(gs)
+    assert gs.day == day + 1 and gs.slot == 0                # blacked out until morning
+    gs.blackout = False
+    gs.advance(4)
+    assert not gs.hangover
+
+
+def test_hook_up_with_a_townsperson():
+    from brady import townsfolk
+    gs = GameState(rng=random.Random(24))
+    w = townsfolk.make_townsfolk()[0]
+    gs.rng.random = lambda: 0.0
+    assert townsfolk.flirt(gs, w) is True
+    assert townsfolk.flirt(gs, w)                            # once a day
+    townsfolk.go_home_with(gs, w, "home")
+    assert gs.date.name == w.name and gs.date_place == "home" and gs.date.age >= 21
+
+
+def test_police_and_fire_academy_duties_and_promotions():
+    from brady import civic, jobs
+    gs = GameState(rng=random.Random(25))
+    assert jobs.apply(gs, "police")                          # academy first
+    assert civic.duty_today(gs, "police") != civic.duty_today(
+        type("G", (), {"day": gs.day + 1})(), "police")      # a different duty tomorrow
+    civic.academy_done(gs, "police", 0.1)
+    assert gs.academy.get("police", 0) == 0
+    for _ in range(3):
+        gs.academy_day = {}
+        civic.academy_done(gs, "police", 0.9)
+    assert civic.graduated(gs, "police") and jobs.apply(gs, "police") is None
+    for _ in range(8):
+        gs.energy, gs.slot = 100, 0
+        jobs.work(gs, 0.9)
+    assert civic.rank_index(gs) >= 2 and civic.uniform(gs) == "police"
+    assert jobs.pay_for(gs) > jobs.JOBS["police"].pay
+    gs.tenure["police"] = 40
+    assert jobs.pension_for(gs, "police") == int(40 * jobs.PENSION_PER_SHIFT * jobs.MILITARY_PENSION)
+    assert all(d in civic.DUTY_NAMES for dept in civic.DEPTS.values() for d in dept["duties"])
+
+
+def test_baseball_tryout():
+    from brady import baseball
+    gs = GameState(rng=random.Random(26))
+    gs.traits["athletic"] = 5
+    ab = baseball.AtBat("tryout", pitches_left=baseball.TRYOUT_PITCHES)
+    ab.hits = ["single"]
+    baseball.finish(gs, ab)
+    assert not gs.on_ballers and baseball.can_tryout(gs)
+    gs.day += 1
+    ab = baseball.AtBat("tryout", pitches_left=baseball.TRYOUT_PITCHES)
+    ab.hits = ["homer", "double"]
+    baseball.finish(gs, ab)
+    assert gs.on_ballers

@@ -40,7 +40,16 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `body.py` tattoos (Ink & Steel tattoo chair, max 4, partner's-name tattoo, laser removal; drawn by art `_tattoo`)
   and pube styling at Short & Curlies barber (styles grow out, bush after 14 days, dye, rhinestones; art `_pubes`).
   During deployments `gs.on_deployment` slows stat decay (meals/rest provided).
-- `townsfolk.py` 30 ambient citizens walking sidewalk loops (clock-driven positions, "Say hi" hotspots, fewer at
+- `traits.py` innate traits (athletic, power, eye, speed, smarts, looks; 1-10, total 30-38) rolled at setup
+  (re-roll button) into gs.traits; used by baseball (swing window/power/beat-out), tryouts, academies, charm.
+- `booze.py` gs.drunk 0-110: bar drink/shots, ballpark beer; tipsy/drunk/wasted, sobers 14/slot, water helps,
+  hangover next day, blackout at 100 (wake at home). UI `drunk_vision()` post-process + stumbling movement.
+- `civic.py` Genitopia PD (job "police", room "police") & Fire Dept (job "firefighter", room "fire"): 3-session
+  academy (one/day, 50% pass, training mat) before hiring; duty rotates daily (`duty_today`, 5 per dept, games in
+  ui_jobs); ranks via civic_points (+1/shift, +1 if great), +$15/rank; public-service pension rate = military.
+- Baseball: must make the Ballers at a home-plate tryout (8 pitches, TRYOUT_PASS points + athleticism) to play
+  games; batting shows a strike/ball target and a timing meter with early/late feedback; season batting stats.
+- `townsfolk.py` 30 ambient citizens (flirt -> your place / their place hookup via gs.date; once per person per day) walking sidewalk loops (clock-driven positions, "Say hi" hotspots, fewer at
   night). `scenery.crowd/crowd_surface` draw stadium stands as rows of little citizens.
 - Medals: duplicates are kept in gs.medals; `military.medal_counts/medal_summary` ("Bronze Star x3"), repeat awards
   add gold stars on uniform ribbons and +1 charm each.
@@ -92,6 +101,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
     job, and a mini-game activity for every job.
 16. Sailor/warship missions retuned (hard but possible: fewer/slower enemy shots, bigger hit areas, shore bunkers open
     longer), repeat medals shown, townsfolk walking around, stadium crowds drawn as citizens.
+17. Hook up with townsfolk, drunk vision, police & fire academies/departments (daily duties, promotions, pension),
+    innate traits + more playable baseball (tryouts, timing meter).
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

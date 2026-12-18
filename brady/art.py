@@ -318,6 +318,14 @@ def _accessory(pen, kind, top, hair, fx=0, fy=0, neck=0):
             pen.capsule((25, 27, 30), side * 9, top - 38, 12, 20, steps=6)
             pen.circle((60, 200, 110), side * 9, top - 46, 3)
         pen.rrect(shade(col, 1.2), 34, top + 2, 16, 8, 3)
+    elif kind == "policecap":
+        pen.blob((35, 48, 90), 0, top - 8, 100, 40, steps=8)
+        pen.ellipse((20, 26, 50), 10, top + 12, 90, 14)
+        pen.blob((235, 195, 80), 0, top - 10, 14, 14, steps=5, light=1.4)
+    elif kind == "firehelmet":
+        pen.blob((210, 40, 35), 0, top - 6, 104, 56, steps=10, light=1.25)
+        pen.ellipse((180, 30, 28), 0, top + 18, 130, 18)
+        pen.rrect((240, 210, 90), 0, top - 14, 22, 20, 4)
     elif kind == "sailorcap":
         pen.blob((250, 250, 252), 0, top - 6, 90, 34, steps=8, dark=0.85, light=1.05)
         pen.ellipse((235, 236, 240), 0, top + 6, 100, 14)
@@ -453,6 +461,20 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
                 pen.circle((235, 195, 80), x + side * 8, y_top + 12 + i * 9, 2.2)
         for side in (-1, 1):                    # gold stripes at the hem
             pen.rrect((230, 190, 70), x + side * half_w * 0.6, y_bot - 9, half_w * 0.5, 2.5, 1)
+    elif kind == "police":                      # navy shirt, badge, duty belt
+        mid = (y_top + y_bot) / 2
+        pen.rrect((40, 55, 100), x, mid, half_w * 2, y_bot - y_top, 6)
+        pen.rrect((30, 42, 80), x, mid, 3, y_bot - y_top, 1)
+        pen.blob((235, 195, 80), x - half_w * 0.45, y_top + 14, 12, 14, steps=5, light=1.4)        # badge
+        for side in (-1, 1):
+            pen.rrect((30, 42, 80), x + side * half_w * 0.45, y_top + 6, 14, 5, 2)                # pocket flaps
+    elif kind == "fire":                        # tan turnout coat with reflective stripes
+        mid = (y_top + y_bot) / 2
+        pen.rrect((190, 165, 110), x, mid, half_w * 2, y_bot - y_top, 6)
+        for yy in (y_top + 12, y_bot - 10):
+            pen.rrect((235, 230, 120), x, yy, half_w * 2, 5, 1)
+            pen.rrect((210, 210, 215), x, yy, half_w * 2, 2, 1)
+        pen.rrect((60, 55, 45), x, mid, 4, y_bot - y_top, 1)
     elif kind in ("delta", "seal"):              # dark combat gear with a plate carrier and pouches
         mid = (y_top + y_bot) / 2
         base_c = (70, 74, 62) if kind == "delta" else (40, 48, 58)
@@ -492,7 +514,8 @@ def _uniform(pen, kind, x, y_top, y_bot, half_w, medals, seed, rank=None):
 
 
 UNIFORM_HATS = {"soldier": "army", "pilot": "pilothelmet", "navypilot": "navyhelmet", "sailor": "sailorcap",
-                "navy": "officercap", "delta": "opshelmet", "seal": "sealhelmet"}
+                "navy": "officercap", "delta": "opshelmet", "seal": "sealhelmet", "police": "policecap",
+                "fire": "firehelmet"}
 
 
 def _paint_character(look: Character, k, mood, tired, belly, frame, piercings, fat=0, muscle=0,

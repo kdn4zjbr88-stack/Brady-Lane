@@ -81,3 +81,43 @@ def greet(gs, w: Walker) -> str | None:
     gs.say(f"{w.name}: {line}")
     gs.adjust(mood=1)
     return None
+
+
+# ---- flirting with strangers ------------------------------------------------------------------
+def partner_for(w: Walker):
+    """The townsperson as a dating partner (every Genitopian is an adult)."""
+    from .model import BIOS, VIBES, Partner
+    rng = random.Random(w.name + w.look.body_color + w.look.hair_color)
+    return Partner(name=w.name, age=rng.randint(21, 48), anatomy=w.look.kind, vibe=rng.choice(VIBES),
+                   bio=rng.choice(BIOS), chemistry=round(rng.uniform(0.35, 1.0), 2),
+                   sti_risk=round(rng.uniform(0.03, 0.3), 2), skin=w.look.body_color,
+                   hair=w.look.hair_color if w.look.hair_color != "Gray" else "Black")
+
+
+def flirt(gs, w: Walker) -> bool | str:
+    """True if they're into you, False if not, or an error string."""
+    if gs.folk_flirts.get(w.name) == gs.day:
+        return f"You already tried your luck with {w.name} today."
+    gs.folk_flirts[w.name] = gs.day
+    p = partner_for(w)
+    chance = 0.15 + gs.charm / 150 + p.chemistry * 0.25 + (0.1 if 15 <= gs.drunk < 70 else 0)
+    if gs.hygiene < 30:
+        chance -= 0.25
+    if gs.rng.random() < chance:
+        gs.adjust(mood=8)
+        gs.say(f"You flirt with {w.name} ({p.age}, {p.vibe.lower()}). They bite their lip: \"Your place or mine?\"")
+        if p.name not in [m.name for m in gs.matches]:
+            gs.add_match(p)
+        return True
+    gs.adjust(mood=-4)
+    gs.say(f"{w.name}: " + gs.rng.choice(["\"Haha... no. But thanks!\"", "\"I'm late for something. Forever.\"",
+                                          "\"Did you just wink at me?\" They walk faster.",
+                                          "\"Nice try. Maybe shower first?\"" if gs.hygiene < 50 else
+                                          "\"You're cute, but I'm seeing someone.\""]))
+    return False
+
+
+def go_home_with(gs, w: Walker, place: str) -> None:
+    gs.date, gs.date_place = partner_for(w), place
+    where = "your bedroom" if place == "home" else "their apartment (the Apartments building)"
+    gs.say(f"{w.name} gives you a look. \"Meet me at {where}.\" Things are heating up...")

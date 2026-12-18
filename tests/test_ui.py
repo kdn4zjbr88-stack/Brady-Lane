@@ -172,9 +172,21 @@ def test_townsperson_date_at_your_place():
 def test_stadium_and_batting_minigame():
     app = new_app()
     gs = app.gs
-    gs.day, gs.slot = 3, 2
+    gs.day, gs.slot = 3, 1
     app.warp("ballpark")
     app.frame([])
+    stand_on(app, "plate")
+    app.choose(0)                                        # not on the team yet: tryout
+    assert app.scene == "batting" and app.ab.mode == "tryout"
+    for _ in range(4):                                   # four homers in the tryout
+        app.bat_phase, app.pitch_t = "pitch", 0.93
+        app.ab.is_strike, app.ab.swung, app.swing_t0 = True, False, None
+        app.swing()
+    app.frame([])
+    app.draw_timing_meter()
+    app.end_batting()
+    assert gs.on_ballers and gs.tryout_day == 3
+    gs.slot = 2
     stand_on(app, "plate")
     app.choose(0)
     assert app.scene == "batting" and app.ab.mode == "game"
@@ -347,6 +359,7 @@ def test_threesome_invite_flow():
     gs.rng.random = lambda: 0.0
     a = actions.new_profile(gs)
     b = actions.new_profile(gs)
+    b.name = a.name + "ie"                  # make sure they're two different people
     gs.matches += [a, b]
     gs.date, gs.date_place = a, "apartments"
     gs.condoms = 4
@@ -796,3 +809,31 @@ def test_town_has_walkers_and_stadium_crowds_render():
     gs.job, gs.medals = "soldier", ["Bronze Star", "Bronze Star"]
     app.warp("town", (400, 760))
     app.frame([])
+
+
+def test_drunk_vision_civic_desks_and_flirting():
+    app = new_app()
+    gs = app.gs
+    gs.drunk = 80
+    app.frame([])                                        # drunk post-processing runs
+    gs.drunk = 0
+    for room, desk, mat in (("police", "pd_desk", "pd_academy"), ("fire", "fd_desk", "fd_academy")):
+        app.warp(room)
+        stand_on(app, desk)
+        assert app.active_popup().text.startswith("Today's duty")
+        stand_on(app, mat)
+        app.choose(0)
+        assert app.scene.startswith("job_")
+        app.jg["score"] = 99
+        app.shift_t0 -= 100000
+        app.frame([])
+        assert app.scene == "world" and gs.academy[room] == 1
+    app.warp("town", (900, 780))
+    spot = app.folk_spots()[0]
+    app.me.x, app.me.y = spot.zone.center
+    gs.rng.random = lambda: 0.0
+    app.popup = app.folk_popup(int(spot.key[5:]))
+    app.choose(1)                                        # flirt -> success
+    assert app.popup.title.endswith("wants you")
+    app.choose(0)
+    assert gs.date and gs.date_place == "home"

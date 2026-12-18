@@ -96,11 +96,14 @@ def watch_game(gs) -> str | None:
 # ---- batting mini-game ----------------------------------------------------------
 PITCHES = {"Fastball": 0.72, "Changeup": 1.15, "Curveball": 0.95}
 SWEET = 0.93
+WINDOW = 0.14              # how far from perfect timing you can still make contact (scaled by hand-eye)
+TRYOUT_PITCHES = 8
+TRYOUT_PASS = 5.0          # tryout points needed (homer 3, double 2, single 1, walk 0.5) + athleticism bonus
 
 
 @dataclass
 class AtBat:
-    mode: str                     # "practice" or "game"
+    mode: str                     # "practice", "tryout" or "game"
     pitches_left: int = 10        # practice
     at_bats_left: int = 4         # game
     strikes: int = 0
@@ -110,10 +113,13 @@ class AtBat:
     is_strike: bool = True
     swung: bool = False
     result: str = ""
+    timing: str = ""              # "early" / "late" / "perfect" feedback for the last swing
+    outs_made: int = 0
+    swing_t: float = -1.0
 
     @property
     def done(self) -> bool:
-        return self.pitches_left <= 0 if self.mode == "practice" else self.at_bats_left <= 0
+        return self.pitches_left <= 0 if self.mode in ("practice", "tryout") else self.at_bats_left <= 0
 
     def new_pitch(self, rng) -> None:
         self.pitch = rng.choice(list(PITCHES))
@@ -122,19 +128,33 @@ class AtBat:
         self.result = ""
 
 
-def judge_swing(ab: AtBat, t: float) -> str:
+def window(gs=None) -> float:
+    if gs is None:
+        return WINDOW
+    from .traits import bonus
+    return WINDOW * (1 + bonus(gs, "eye") * 0.9 + bonus(gs, "athletic") * 0.3)
+
+
+def judge_swing(ab: AtBat, t: float, gs=None) -> str:
     """t = 0..1 is how far the pitch has travelled when you swing (1 = at the plate)."""
-    off = abs(t - SWEET)
-    quality = max(0.0, 1 - off / 0.14)
+    from .traits import bonus
+    off = t - SWEET
+    ab.swing_t = t
+    ab.timing = "perfect" if abs(off) < 0.03 else "early" if off < 0 else "late"
+    quality = max(0.0, 1 - abs(off) / window(gs))
     if not ab.is_strike:
         quality *= 0.55
-    if quality > 0.82:
+    power = bonus(gs, "power") if gs else 0.0
+    if quality > 0.82 - power * 0.25:
         return "homer"
-    if quality > 0.55:
+    if quality > 0.55 - power * 0.15:
         return "double"
     if quality > 0.28:
         return "single"
     if quality > 0.08:
+        if gs is not None and gs.rng.random() < 0.15 + bonus(gs, "speed") * 0.4:
+            ab.timing += " · beat it out!"
+            return "single"                  # a dribbler you outran to first
         return "foul"
     return "miss"
 
@@ -164,11 +184,12 @@ def resolve(ab: AtBat, outcome: str) -> str:
     if ab.strikes >= 3:
         text += "  Strike three, you're out!" if text else "Strikeout!"
         end_at_bat = True
+        ab.outs_made += 1
     if ab.balls >= 4:
         ab.hits.append("walk")
         text = "Ball four. Take your base!"
         end_at_bat = True
-    if ab.mode == "practice":
+    if ab.mode in ("practice", "tryout"):
         ab.pitches_left -= 1
         if end_at_bat:
             ab.strikes = ab.balls = 0
@@ -179,9 +200,43 @@ def resolve(ab: AtBat, outcome: str) -> str:
     return text
 
 
+def tryout_score(gs, ab: AtBat) -> float:
+    from .traits import bonus
+    pts = {"homer": 3, "double": 2, "single": 1, "walk": 0.5}
+    return sum(pts[h] for h in ab.hits) + bonus(gs, "athletic") * 5
+
+
+def can_tryout(gs) -> str | None:
+    if gs.on_ballers:
+        return "You're already on the Ballers!"
+    if gs.tryout_day == gs.day:
+        return "Coach Rod: \"One tryout a day, kid. Come back tomorrow.\""
+    if gs.energy < 20:
+        return "Too tired for a tryout."
+    return None
+
+
 def finish(gs, ab: AtBat) -> None:
     hits = ab.hits
     homers = hits.count("homer")
+    gs.at_bats += len([h for h in hits if h != "walk"]) + ab.outs_made
+    gs.hits_total += len([h for h in hits if h != "walk"])
+    if ab.mode == "tryout":
+        gs.tryout_day = gs.day
+        score = tryout_score(gs, ab)
+        gs.adjust(energy=-12)
+        if score >= TRYOUT_PASS:
+            gs.on_ballers = True
+            gs.fame = min(30, gs.fame + 3)
+            gs.adjust(mood=25)
+            gs.say(f"Coach Rod: \"You've got it, kid. Welcome to the BALLERS!\" (Tryout score {score:.1f}) "
+                   "Games are the evening of every 3rd day.")
+        else:
+            gs.adjust(mood=-8)
+            gs.say(f"Coach Rod: \"Not today.\" (Tryout score {score:.1f}, needed {TRYOUT_PASS:.0f}.) "
+                   "Practice in the batting cage and try again tomorrow.")
+        gs.advance()
+        return
     if ab.mode == "practice":
         gs.adjust(mood=4 + 2 * homers, energy=-10)
         gs.fame = min(30, gs.fame + (1 if homers else 0))

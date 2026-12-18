@@ -487,12 +487,14 @@ def new_day(gs) -> None:
         gs.last_partner_chat = gs.day
         gs.adjust(mood=4)
         help_ = ""
-        if gs.baby:                          # they pitch in overnight, but the days are on you
-            gs.baby.fullness = max(gs.baby.fullness, 55)
-            if gs.diapers > 0 and gs.baby.diaper > 40:
-                gs.diapers -= 1
-                gs.baby.diaper = 0.0
-            help_ = f" They also did the night feed and a diaper change with {gs.baby.name}."
+        if gs.kids:                          # they pitch in overnight, but the days are on you
+            for kid in gs.kids:
+                kid.fullness = max(kid.fullness, 55)
+                if gs.diapers > 0 and kid.diaper > 40:
+                    gs.diapers -= 1
+                    kid.diaper = 0.0
+            names = " and ".join(k.name for k in gs.kids)
+            help_ = f" They also did the night feed and diaper changes with {names}."
         if gs.relationship == "married":
             gs.money += DAILY_SPOUSE_INCOME
             gs.say(f"{who.name} made you breakfast and chipped in ${DAILY_SPOUSE_INCOME} for the household.{help_}")

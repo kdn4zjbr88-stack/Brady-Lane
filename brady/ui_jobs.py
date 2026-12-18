@@ -33,6 +33,8 @@ GAMES = {
     "scan": ("Checkout: scan the groceries", 26, "Click each item on the belt before it falls off the end"),
     "pitch": ("Close the deal", 14, "Pick the pitch that fits the customer (click or 1-4)"),
     "trim": ("Barber: trim to the stencil", 3, "Hold the mouse over hair OUTSIDE the dotted shape. Don't cut inside it!"),
+    "trawler": ("Out at sea: trawler fishing", 80, "A / D steer the boat over the schools · SPACE drops the net "
+                "(again to haul early) · tuna = x3 · avoid dolphins & turtles"),
     # Genitopia PD duties (one per day, rotating)
     "speedtrap": ("Radar speed trap", 12, "Click cars going OVER the 35 mph limit to pull them over"),
     "chase": ("Foot chase", 4, "SPACE / UP / click to jump obstacles and catch the suspect"),
@@ -1470,6 +1472,126 @@ class JobGamesMixin:
         else:
             self.jg_miss("Wrong step! Start over.")
             g["pos"] = 0
+
+    # ================================================================ fisherman: out to sea on the trawler
+    SURF = 250
+
+    def jg_init_trawler(self):
+        g = self.jg
+        g["bx"], g["net"], g["net_y"], g["schools"], g["next"], g["dist"] = 640.0, "up", 0.0, [], 0, 0.0
+        g["haul"] = 0
+
+    def jg_update_trawler(self):
+        U = _ui()
+        g, now, rng = self.jg, pygame.time.get_ticks(), self.jg["rng"]
+        k = pygame.key.get_pressed()
+        dx = (k[pygame.K_d] or k[pygame.K_RIGHT]) - (k[pygame.K_a] or k[pygame.K_LEFT])
+        g["bx"] = max(120, min(U.W - 120, g["bx"] + dx * 5))
+        g["dist"] += 1
+        if now >= g["next"] and len(g["schools"]) < 7:
+            side = rng.choice((-1, 1))
+            kind = rng.choices(["fish", "fish", "fish", "tuna", "dolphin", "turtle"], k=1)[0]
+            n = {"fish": rng.randint(3, 8), "tuna": rng.randint(2, 4), "dolphin": 1, "turtle": 1}[kind]
+            g["schools"].append({"x": -80 if side > 0 else U.W + 80, "y": rng.randint(self.SURF + 90, U.H - 70),
+                                 "v": side * rng.uniform(1.2, 2.6), "kind": kind, "n": n,
+                                 "phase": rng.uniform(0, 6)})
+            g["next"] = now + rng.randint(700, 1300)
+        for sc in g["schools"]:
+            sc["x"] += sc["v"]
+        g["schools"] = [sc for sc in g["schools"] if -140 < sc["x"] < U.W + 140]
+        if g["net"] == "down":
+            g["net_y"] += 6
+            if g["net_y"] >= U.H - 40 - self.SURF:
+                g["net"] = "haul"
+        elif g["net"] == "haul":
+            g["net_y"] -= 8
+            if g["net_y"] <= 0:
+                g["net_y"], g["net"] = 0.0, "up"
+                if g["haul"]:
+                    self.jg_flash(f"Net on deck: {g['haul']} fish!")
+                g["haul"] = 0
+        if g["net"] != "up":
+            net = pygame.Rect(g["bx"] - 70, self.SURF + g["net_y"] - 40, 140, 70)
+            for sc in list(g["schools"]):
+                if net.collidepoint(sc["x"], sc["y"]):
+                    g["schools"].remove(sc)
+                    if sc["kind"] in ("dolphin", "turtle"):
+                        g["score"] = max(0, g["score"] - 5)
+                        self.jg_miss(f"Bycatch! You had to free a {sc['kind']}. (-5)")
+                    else:
+                        worth = sc["n"] * (3 if sc["kind"] == "tuna" else 1)
+                        g["score"] += worth
+                        g["haul"] += worth
+
+    def _drop_net(self):
+        g = self.jg
+        if g["net"] == "up":
+            g["net"] = "down"
+        elif g["net"] == "down":
+            g["net"] = "haul"                       # close the net early and pull it up
+
+    def jg_key_trawler(self, e):
+        if e.key in (pygame.K_SPACE, pygame.K_DOWN, pygame.K_s):
+            self._drop_net()
+
+    def jg_click_trawler(self, pos):
+        self._drop_net()
+
+    def jg_draw_trawler(self, mouse):
+        U = _ui()
+        s, g = self.screen, self.jg
+        now = pygame.time.get_ticks()
+        scenery.grad(s, (0, 0, U.W, self.SURF), (150, 190, 230), (230, 225, 210))
+        scenery.grad(s, (0, self.SURF, U.W, U.H - self.SURF), (40, 120, 170), (8, 35, 70))
+        for i in range(50):
+            x = (i * 137 - g["dist"] * (0.5 + (i % 3) * 0.3)) % (U.W + 40) - 20
+            y = self.SURF + 20 + (i * 71) % (U.H - self.SURF - 30)
+            scenery.alpha_ellipse(s, (255, 255, 255, 30), (x, y, 5, 5))
+        for i in range(30):                                      # waves
+            x = (i * 97 - g["dist"] * 2) % (U.W + 60) - 30
+            pygame.draw.arc(s, (230, 240, 250), (x, self.SURF - 8 + math.sin(now / 300 + i) * 3, 46, 16), 0.3, 2.8, 2)
+        for sc in g["schools"]:
+            d = 1 if sc["v"] > 0 else -1
+            if sc["kind"] in ("fish", "tuna"):
+                col = (230, 200, 90) if sc["kind"] == "fish" else (90, 110, 160)
+                size = 14 if sc["kind"] == "fish" else 26
+                for j in range(sc["n"]):
+                    fx = sc["x"] + ((j * 23) % 60 - 30)
+                    fy = sc["y"] + ((j * 37) % 40 - 20) + math.sin(now / 200 + j + sc["phase"]) * 4
+                    pygame.draw.ellipse(s, col, (fx - size, fy - size * 0.4, size * 2, size * 0.8))
+                    pygame.draw.polygon(s, shade(col, 0.8), [(fx - d * size, fy), (fx - d * size * 1.6, fy - size * 0.5),
+                                                             (fx - d * size * 1.6, fy + size * 0.5)])
+            elif sc["kind"] == "dolphin":
+                x, y = sc["x"], sc["y"]
+                pygame.draw.ellipse(s, (150, 160, 175), (x - 50, y - 16, 100, 32))
+                pygame.draw.polygon(s, (130, 140, 155), [(x - 5, y - 14), (x + 8, y - 34), (x + 14, y - 12)])
+                pygame.draw.polygon(s, (130, 140, 155), [(x - d * 50, y), (x - d * 70, y - 14), (x - d * 70, y + 14)])
+            else:
+                x, y = sc["x"], sc["y"]
+                pygame.draw.ellipse(s, (90, 140, 90), (x - 30, y - 18, 60, 36))
+                pygame.draw.ellipse(s, (120, 170, 110), (x + d * 26 - 10, y - 8, 20, 16))
+        bx = g["bx"]
+        if g["net"] != "up":                                     # cable and the net
+            ny = self.SURF + g["net_y"]
+            pygame.draw.line(s, (60, 60, 60), (bx + 40, self.SURF - 40), (bx, ny - 40), 3)
+            net = pygame.Rect(bx - 70, ny - 40, 140, 70)
+            scenery.alpha_rect(s, (230, 230, 220, 60), net, 12)
+            for x in range(net.x, net.right, 14):
+                pygame.draw.line(s, (220, 220, 210), (x, net.y), (x, net.bottom), 1)
+            for y in range(net.y, net.bottom, 14):
+                pygame.draw.line(s, (220, 220, 210), (net.x, y), (net.right, y), 1)
+        bob = math.sin(now / 400) * 4                           # the trawler
+        hull = [(bx - 150, self.SURF - 40 + bob), (bx + 130, self.SURF - 40 + bob), (bx + 170, self.SURF - 62 + bob),
+                (bx + 120, self.SURF + 10 + bob), (bx - 130, self.SURF + 10 + bob)]
+        pygame.draw.polygon(s, (200, 60, 50), hull)
+        pygame.draw.rect(s, (240, 240, 235), (bx - 150, self.SURF - 44 + bob, 290, 8))
+        scenery.grad(s, (bx - 110, self.SURF - 110 + bob, 110, 72), (245, 245, 240), (205, 205, 200), 6)
+        pygame.draw.rect(s, (120, 170, 210), (bx - 96, self.SURF - 96 + bob, 80, 24), border_radius=4)
+        pygame.draw.line(s, (90, 80, 70), (bx + 40, self.SURF - 40 + bob), (bx + 40, self.SURF - 150 + bob), 5)
+        pygame.draw.line(s, (90, 80, 70), (bx + 40, self.SURF - 150 + bob), (bx + 110, self.SURF - 90 + bob), 4)
+        t = _ui().F(13).render("BAYSIDE FISHERIES", True, (255, 245, 230))
+        s.blit(t, t.get_rect(center=(bx, self.SURF - 18 + bob)))
+        draw_character(s, self.gs.character, (bx - 30, self.SURF - 40 + bob), 0.3, ticks=self.ticks, shadow=False)
 
 
 def _register():

@@ -52,7 +52,7 @@ def come_of_age(gs) -> None:
     where = (f"into {bushes.LOT_BY_KEY[lot].name} in The Bushes. Go visit!" if lot
              else "into a downtown apartment.")
     gs.say(f"HAPPY 18TH BIRTHDAY, {b.name.upper()}! They've grown up into a fine young {kind}, all grown up. "
-           f"They pack their things and move out {where} (You can have another baby now, if you want.)")
+           f"They pack their things and move out {where}")
 
 
 def new_day(gs) -> None:

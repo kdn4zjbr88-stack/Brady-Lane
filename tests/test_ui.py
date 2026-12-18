@@ -95,7 +95,7 @@ def test_delivery_opens_baby_setup_and_baby_follows():
     app.me.x += 300
     for _ in range(60):
         app.follow_baby(1 / 60)
-    assert abs(app.bb.x - app.me.x) < 80
+    assert abs(app.kid_walker(0).x - app.me.x) < 80
     stand_on(app, "door:club")
     gs.slot = 2
     assert app.active_popup().options[0].fn is None   # no babies in the club
@@ -873,3 +873,30 @@ def test_the_bushes_buy_a_house_and_visit_a_grown_kid():
     assert app.room == "town"
     stand_on(app, "door:home")
     assert app.active_popup().title == "Your old place"
+
+
+def test_several_kids_follow_you_and_the_family_menu_lets_you_pick():
+    from brady.model import Baby
+    app = new_app()
+    gs = app.gs
+    gs.formula, gs.diapers = 4, 4
+    for name in ("Ana", "Ben"):
+        gs.baby = Baby(name=name, born_day=gs.day, last_checkup=gs.day)
+    app.me.x += 300
+    for _ in range(90):
+        app.follow_baby(1 / 60)
+    assert all(abs(app.kid_walker(i).x - app.me.x) < 140 for i in range(2))
+    app.frame([])
+    app.baby_menu()
+    assert app.popup.title == "Family" and [o.label for o in app.popup.options] == ["Look after Ana", "Look after Ben"]
+    app.choose(1)
+    assert app.popup.title == "Ben" and gs.baby.name == "Ben"
+    app.choose(0)                                    # feed Ben
+    assert gs.kids[1].fullness == 100 and gs.formula == 3
+    app.warp("home")
+    stand_on(app, "crib")
+    labels = [o.label for o in app.active_popup().options]
+    assert "Put Ana in the crib" in labels and "Put Ben in the crib" in labels
+    app.choose(0)
+    assert gs.kids[0].in_crib and not gs.kids[1].in_crib
+    app.frame([])

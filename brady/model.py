@@ -183,7 +183,8 @@ class GameState:
     in_labor: bool = False
     labor_days: int = 0
     craving: str | None = None
-    baby: Baby | None = None
+    kids: list = field(default_factory=list)   # every child you're raising (Baby records)
+    kid_focus: int = 0                         # which one gs.baby refers to (care actions apply to them)
     baby_needs_setup: bool = False         # UI shows the customize-your-baby screen
     piercings: list[str] = field(default_factory=list)
     piercing_heal: int = 0                 # slots until the newest piercing heals
@@ -388,8 +389,28 @@ class GameState:
         self.fat = clamp(self.fat - burn)
 
     @property
+    def baby(self):
+        """The kid you're currently looking after (one of self.kids), or None."""
+        if not self.kids:
+            return None
+        return self.kids[min(self.kid_focus, len(self.kids) - 1)]
+
+    @baby.setter
+    def baby(self, kid) -> None:
+        """Assigning a Baby focuses it (adding it if it's new); assigning None removes the focused kid."""
+        if kid is None:
+            if self.kids:
+                self.kids.pop(min(self.kid_focus, len(self.kids) - 1))
+            self.kid_focus = 0
+        elif kid in self.kids:
+            self.kid_focus = self.kids.index(kid)
+        else:
+            self.kids.append(kid)
+            self.kid_focus = len(self.kids) - 1
+
+    @property
     def baby_with_you(self) -> bool:
-        return self.baby is not None and not self.baby.in_crib
+        return any(not k.in_crib for k in self.kids)
 
     @property
     def charm(self) -> int:
@@ -471,9 +492,14 @@ class GameState:
         from .transport import insurance_lapsed
         if self.car and insurance_lapsed(self):
             out.append("Car insurance lapsed: can't drive")
-        if self.baby and self.baby.crying:
-            from .baby import needs
-            out.append(f"{self.baby.name}: " + (", ".join(needs(self)) or "crying"))
+        focus = self.baby
+        for kid in list(self.kids):
+            if kid.crying:
+                from .baby import needs
+                self.baby = kid
+                out.append(f"{kid.name}: " + (", ".join(needs(self)) or "crying"))
+        if focus in self.kids:
+            self.baby = focus
         return out
 
     # ---- time ----------------------------------------------------------
@@ -673,7 +699,7 @@ class GameState:
     # ---- scoring -------------------------------------------------------
     def score(self) -> int:
         days = self.day
-        baby = (self.baby.happiness + self.baby.fullness + self.baby.health) / 3 if self.baby else 0
+        baby = sum((k.happiness + k.fullness + k.health) / 3 for k in self.kids)
         return int(days * 10 + self.mood + self.health + self.money / 5 + self.charm + baby
                    + len(self.upgrades) * 20 + self.team_wins * 10 + len(self.pets) * 15
                    + {"": 0, "dating": 40, "engaged": 80, "married": 150}[self.relationship]

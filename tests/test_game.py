@@ -1387,8 +1387,29 @@ def test_buying_renting_selling_and_foreclosure_in_the_bushes():
     assert bushes.rent(gs, "oak") is None and gs.home_mode == "rent"
 
 
-def test_no_second_pregnancy_while_raising_a_kid():
+def test_raising_several_kids_at_once():
+    from brady import baby
+    from brady.model import Baby
     gs, b = _parent(43)
     gs.rng.random = lambda: 0.0
     actions.hook_up(gs, partner(), "inside")
-    assert gs.conception is None
+    assert gs.conception is not None                          # a sibling is on the way
+    gs.conception = None
+    second = Baby(name="Dot", born_day=gs.day, last_checkup=gs.day)
+    gs.baby = second
+    assert gs.kids == [b, second] and gs.baby is second
+    gs.rng.random = lambda: 0.99
+    gs.advance(2)
+    assert b.diaper > 0 and second.diaper > 0                 # both kids need care
+    gs.baby = b
+    baby.change(gs)
+    assert b.diaper == 0 and second.diaper > 0                # care goes to the kid you picked
+    gs.diapers = 0
+    second.diaper, second.diaper_ticks, gs.family_warnings = 100, 5, 1
+    baby.tick(gs)
+    assert gs.kids == [b] and gs.baby is b                    # Family Services took only that one
+    while len(gs.kids) < baby.MAX_KIDS:
+        gs.baby = Baby(name=f"K{len(gs.kids)}", born_day=gs.day, last_checkup=gs.day)
+    gs.rng.random = lambda: 0.0
+    actions.hook_up(gs, partner(), "inside")
+    assert gs.conception is None                              # a full house

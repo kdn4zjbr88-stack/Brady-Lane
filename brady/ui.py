@@ -467,10 +467,19 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if self.popup and self.popup.anchor and not self.popup.anchor.collidepoint(self.me.x, self.me.y):
             self.popup = None
 
+    def kid_walker(self, i):
+        """One walker per kid (they trail behind you in a little line)."""
+        if not hasattr(self, "kw"):
+            self.kw = []
+        while len(self.kw) <= i:
+            self.kw.append(Walker(self.me.x - 40 - 34 * len(self.kw), self.me.y + 4))
+        return self.kw[i]
+
     def follow_baby(self, dt):
         followers = []
-        if self.gs.baby_with_you:
-            followers.append((self.bb, (-38, 4)))
+        out = [k for k in self.gs.kids if not k.in_crib]
+        for i, _ in enumerate(out):
+            followers.append((self.kid_walker(i), (-38 - i * 34, 4 + (i % 2) * 8)))
         for i, _ in enumerate(self.gs.pets):
             followers.append((self.pw[i], (36 + i * 34, 8 + i * 6)))
         for w, (ox_, oy_) in followers:
@@ -496,6 +505,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         self.popup = None
         self.me.x, self.me.y = pos if pos is not None else ROOMS[room].spawn
         self.bb.x, self.bb.y = self.me.x - 40, self.me.y + 4
+        for i in range(len(self.gs.kids) if self.gs else 0):
+            w = self.kid_walker(i)
+            w.x, w.y = self.me.x - 40 - i * 34, self.me.y + 4
         for i, w in enumerate(self.pw):
             w.x, w.y = self.me.x + 40 + i * 34, self.me.y + 8
         if room == "club":
@@ -1031,17 +1043,24 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                                       self.do(A.satisfy_craving)))
             return Popup("Bean's Diner", opts + self.job_options("diner") + self.chat_option(spot))
         if key == "crib":
-            b = gs.baby
-            if not b:
+            if not gs.kids:
                 return Popup("Crib", [Option("An empty crib", "Waiting for a little one...", None)])
-            where = "their room" if b.stage >= 3 else "the crib"
-            label = f"Bring {b.name} along" if b.in_crib else f"Put {b.name} in {where}"
-            sub = "They'll come with you" if b.in_crib else "Safe at home while you go out (they still need care!)"
-            opts = [Option(label, sub, self.do(A.crib_baby))]
-            if b.in_crib:
-                opts.append(Option("Hire a babysitter for today", f"${baby.SITTER_PRICE} · feeds, changes and plays",
-                                   self.do(baby.hire_sitter) if b.sitter_day != gs.day else None))
-            return Popup("Crib" if b.stage < 3 else f"{b.name}'s room", opts, text=baby.status(gs))
+            opts = []
+            for kid in gs.kids:
+                where = "their room" if kid.stage >= 3 else "the crib"
+                label = f"Bring {kid.name} along" if kid.in_crib else f"Put {kid.name} in {where}"
+                sub = "They'll come with you" if kid.in_crib else "Safe at home (they still need care!)"
+
+                def toggle(kid=kid):
+                    gs.baby = kid
+                    self.do(A.crib_baby)()
+                opts.append(Option(label, sub, toggle))
+            if any(k.in_crib for k in gs.kids):
+                done = all(k.sitter_day == gs.day for k in gs.kids if k.in_crib)
+                opts.append(Option("Hire a babysitter for today", f"${baby.sitter_price(gs)} · watches everyone at home",
+                                   self.do(baby.hire_sitter) if not done else None))
+            return Popup("The kids' room" if len(gs.kids) > 1 else "Crib", opts,
+                         text=" | ".join(self.kid_line(k) for k in gs.kids))
         if key == "pharmacy":
             opts = [Option(f"Condoms x{A.CONDOM_PACK_SIZE}", f"${A.CONDOM_PACK_PRICE}", self.do(A.buy_condoms)),
                     Option("Pregnancy test", f"${A.TEST_PRICE}", self.do(A.pregnancy_test)),
@@ -1158,12 +1177,17 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 opts.append(Option("Prenatal checkup", f"${A.CHECKUP_PRICE} · +Health", self.do(A.prenatal_checkup)))
                 opts.append(Option("Talk about ending the pregnancy", "Private and judgement-free",
                                    self.pregnancy_options))
-            if gs.baby:
+            for kid in gs.kids:
+                gs.baby = kid
                 due = baby.checkup_due(gs)
-                opts.append(Option(f"Checkup for {gs.baby.name}", ("Free (you work here)" if gs.job == "nurse" else
-                                   f"${baby.CHECKUP_PRICE}") + (" · SICK" if gs.baby.sick else "")
+
+                def check(kid=kid):
+                    gs.baby = kid
+                    self.do(baby.checkup)()
+                opts.append(Option(f"Checkup for {kid.name}", ("Free (you work here)" if gs.job == "nurse" else
+                                   f"${baby.CHECKUP_PRICE}") + (" · SICK" if kid.sick else "")
                                    + (" · overdue!" if due < 0 else f" · due in {due}d" if due else " · due today"),
-                                   self.do(baby.checkup)))
+                                   check))
             opts.append(Option("STI test & treatment", f"${A.CLINIC_PRICE}", self.do(A.clinic)))
             return Popup("Dr. Ova", opts + self.job_options("clinic") + self.chat_option(spot))
         if key == "studio":
@@ -1409,9 +1433,34 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         return run
 
 
-    def baby_menu(self):
-        """B: look after the baby and pets."""
-        gs, A = self.gs, actions
+    def kid_line(self, kid):
+        gs = self.gs
+        focus = gs.baby
+        gs.baby = kid
+        needs = baby.needs(gs)
+        line = f"{kid.name} ({baby.STAGES[kid.stage]})" + (": " + ", ".join(needs) if needs else ": all good")
+        if focus in gs.kids:
+            gs.baby = focus
+        return line
+
+    def baby_menu(self, kid=None):
+        """B: look after the kids and pets. With several kids along, pick who first."""
+        gs = self.gs
+        out = [k for k in gs.kids if not k.in_crib]
+        if kid is None and len(out) > 1:
+            opts = [Option(f"Look after {k.name}", self.kid_line(k).split(": ", 1)[1],
+                           lambda k=k: self.baby_menu(k)) for k in out]
+            for i, p in enumerate(gs.pets):
+                opts += [Option(f"Feed {p.name}", f"{gs.pet_food} cans left",
+                                self.close_after(self.do(pets.feed, i)) if gs.pet_food else None)]
+            home = [k.name for k in gs.kids if k.in_crib]
+            self.popup = Popup("Family", opts, text="Who needs you?" + (f" (At home: {', '.join(home)})" if home else ""))
+            return
+        if kid is not None:
+            gs.baby = kid
+        elif out:
+            gs.baby = out[0]
+        A = actions
         opts, info = [], []
         b = gs.baby
         if b and not b.in_crib:
@@ -1436,6 +1485,9 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         elif b:
             info.append(f"{b.name} is at home" + (" with the babysitter." if b.sitter_day == gs.day else
                                                  " ALONE. They still get hungry and need changing!"))
+        if len(gs.kids) > 1:
+            others = [k.name for k in gs.kids if k is not b]
+            info.append("Also: " + ", ".join(others))
         for i, p in enumerate(gs.pets):
             opts += [Option(f"Feed {p.name}", f"{gs.pet_food} cans left",
                             self.close_after(self.do(pets.feed, i)) if gs.pet_food else None),
@@ -1443,10 +1495,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             info.append(f"{p.name}: fed {int(p.fullness)}, happy {int(p.happiness)}")
         if not opts:
             return self.show_toast("No baby or pets with you.")
+        title = b.name if b and kid is not None else "Family"
         if len(opts) > 8:
-            self.paged("Family", opts, text=" · ".join(info))
+            self.paged(title, opts, text=" · ".join(info))
         else:
-            self.popup = Popup("Family", opts, text=" · ".join(info))
+            self.popup = Popup(title, opts, text=" · ".join(info))
 
     def active_popup(self) -> Popup | None:
         if self.popup:
@@ -1509,13 +1562,17 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                hygiene=gs.hygiene, infected=gs.infection is not None, piercings=gs.piercings, belly=gs.belly_stage,
                fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
                rank=military.insignia(gs), tattoos=gs.tattoos, pubes=body.look(gs))
-        b = gs.baby
-        if b and not gs.baby_needs_setup:
-            if not b.in_crib:
-                drawables.append((self.bb.y, lambda: draw_baby(s, b, (self.bb.x - ox, self.bb.y - oy), BABY_SCALE,
-                                                               self.ticks, self.bb.frame)))
-            elif self.room == "home":
-                drawables.append((150, lambda: draw_baby(s, b, (360 - ox, 128 - oy), BABY_SCALE * 0.9, self.ticks)))
+        if not gs.baby_needs_setup:
+            out = [k for k in gs.kids if not k.in_crib]
+            for i, kid in enumerate(out):
+                w = self.kid_walker(i)
+                drawables.append((w.y, lambda kid=kid, w=w: draw_baby(s, kid, (w.x - ox, w.y - oy), BABY_SCALE,
+                                                                      self.ticks, w.frame)))
+            if self.room == "home":
+                for i, kid in enumerate(k for k in gs.kids if k.in_crib):
+                    x, y = 360 + (i % 2) * 70 - 35 * (i > 0), 128 + (i // 2) * 60 + (i % 2) * 20
+                    drawables.append((y + 20, lambda kid=kid, x=x, y=y: draw_baby(s, kid, (x - ox, y - oy),
+                                                                                  BABY_SCALE * 0.9, self.ticks)))
         if self.room == "home" and gs.date and gs.date_place == "home":
             npc = npcs.npc_for(gs.date.name)
             look = npc.look if npc else gs.date.look
@@ -1643,7 +1700,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         love = f"  ·  Love {int(gs.rel_health)}" if gs.relationship else ""
         info = F(16).render(f"${gs.money}  ·  Condoms {gs.condoms}  ·  Charm {gs.charm}{love}", True, GOOD)
         s.blit(info, info.get_rect(topright=(W - 22, 16)))
-        hint = "P phone · B family · T traits · 1-9 choose" if (gs.baby or gs.pets) else "P phone · T traits · 1-9 / E choose · F11 fullscreen"
+        hint = "P phone · B family · T traits · 1-9 choose" if (gs.kids or gs.pets) else "P phone · T traits · 1-9 / E choose · F11 fullscreen"
         if gs.car:
             hint = "C drive · " + hint
         h = F(12, False).render(hint, True, MUTED)
@@ -1732,7 +1789,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 self.do_swipe(e.key == pygame.K_RIGHT)
             return
         if e.key == pygame.K_b:
-            if self.popup and self.popup.title == "Family":
+            if self.popup and (self.popup.title == "Family" or any(k.name == self.popup.title for k in self.gs.kids)):
                 self.popup = None
             else:
                 self.baby_menu()
@@ -2348,7 +2405,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             f"Days lived: {gs.day} (age {gs.age})",
             f"Hookups: {gs.total_hookups}  (with condom: {gs.protected_hookups})",
             f"Infections caught: {gs.infections_caught}   Piercings: {len(gs.piercings)}",
-            (f"Baby: {gs.baby.name}" if gs.baby else "No kids (yet)") + (f"   Medals: {len(gs.medals)}" if gs.medals else ""),
+            (f"Kids: {', '.join(k.name for k in gs.kids)}" if gs.kids else "No kids (yet)") + (f"   Medals: {len(gs.medals)}" if gs.medals else ""),
             f"SCORE: {gs.score()}",
         ]
         for i, line in enumerate(lines):

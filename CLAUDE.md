@@ -47,8 +47,10 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   Family Services on neglect (hunger, dirty diapers, missed doctors). Partner only helps overnight. Art `_paint_kid`.
 - Kids: teen stage at 13 (156 days). At 18 (baby.ADULT_AGE=216 days) `family.come_of_age` turns them into an adult
   penis or vagina (GrownKid in gs.grown), they move into a free lot in The Bushes; they may find a partner and have
-  grandkids (family.new_day); visit their "kidhome" room (chat, dinner, help with money, babysit). Only one kid at a
-  time: no conception while gs.baby exists.
+  grandkids (family.new_day); visit their "kidhome" room (chat, dinner, help with money, babysit).
+- Multiple kids: gs.kids list (max baby.MAX_KIDS=4 at home); gs.baby is a property = the focused kid (assigning a
+  Baby focuses/adds it, assigning None removes the focused kid). baby.tick/new_day run per kid via for_each_kid.
+  UI: one follower walker per kid (kid_walker), Family menu (B) picks a kid first, crib/clinic list every kid.
 - `bushes.py` The Bushes neighborhood (town gate building "bushes" -> outdoor room "bushes" with 8 LOTS): buy (20%
   down + closing, 52 weekly mortgage payments incl. interest, property tax/HOA bills) or rent (deposit + weekly);
   gs.home_lot makes that house's door lead to the "home" room (old downtown home closed). Sell/end lease moves you
@@ -86,7 +88,7 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   `ui_missions.py` (convoy, rescue, bombing/seastrike, landing, stealth, subhunt, antiair, shore missions, plus
   special forces: hvt/beachraid night raids, cqb/vbss shoot/no-shoot room & ship clearing, halo jumps, limpet mines).
   `ui_jobs.py` a ~40s mini-game for every other job (scenes "job_<game>", see GAMES); every job has `minigame`
-  ("mission:<kind>" = special forces training via start_mission(shift=True); "fishing" = fisherman shift).
+  ("mission:<kind>" = special forces training via start_mission(shift=True); fisherman = "trawler" out at sea).
 - `upgrades.py` interior + EXTERIOR upgrades (paint, garden, fence, patio swing, solar, garage, pool) drawn by
   `scenery.home_exterior`; `scenery.jet_side/jet_top/bomber_side` realistic jets.
 - `tools/make_single_html.py` web build · `tools/serve_web.py` local server with /cdn relay.
@@ -124,6 +126,7 @@ Owner plays on a Mac via the browser link; keep everything playable there.
     and no more 100-day limit: an open-ended normal life.
 19. Police academy made passable, kids become teens then adults (penis/vagina) at 18 with their own homes, partners and
     grandkids to visit, and The Bushes neighborhood with real-house mortgages / rent.
+20. Raise multiple kids at once; fisherman shifts are a trawler net-fishing trip out at sea.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

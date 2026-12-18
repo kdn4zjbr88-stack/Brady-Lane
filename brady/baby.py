@@ -70,8 +70,32 @@ def needs(gs) -> list[str]:
     return out
 
 
-# ---- every time slot -----------------------------------------------------------------------
+MAX_KIDS = 4
+
+
+def for_each_kid(gs, fn) -> None:
+    """Run fn(gs) once per kid, with gs.baby pointing at that kid; the player's focus is restored after."""
+    focus = gs.baby
+    for kid in list(gs.kids):
+        if kid in gs.kids:
+            gs.baby = kid
+            fn(gs)
+    if focus in gs.kids:
+        gs.baby = focus
+    elif gs.kids:
+        gs.kid_focus = 0
+
+
 def tick(gs) -> None:
+    for_each_kid(gs, _tick_one)
+
+
+def new_day(gs) -> None:
+    for_each_kid(gs, _new_day_one)
+
+
+# ---- every time slot -----------------------------------------------------------------------
+def _tick_one(gs) -> None:
     b = gs.baby
     if not b:
         return
@@ -144,7 +168,7 @@ def neglect(gs, why: str) -> None:
 
 
 # ---- every morning ----------------------------------------------------------------------------
-def new_day(gs) -> None:
+def _new_day_one(gs) -> None:
     b = gs.baby
     if not b or gs.baby_needs_setup:
         return
@@ -351,19 +375,27 @@ def checkup(gs) -> str | None:
     return None
 
 
+def sitter_price(gs) -> int:
+    home = [k for k in gs.kids if k.in_crib]
+    return SITTER_PRICE + 15 * max(0, len(home) - 1)
+
+
 def hire_sitter(gs) -> str | None:
-    b = gs.baby
-    if not b:
+    home = [k for k in gs.kids if k.in_crib]
+    if not gs.kids:
         return "You don't have a kid."
-    if not b.in_crib:
-        return "The sitter watches them at home. Put them in their crib or room first."
-    if b.sitter_day == gs.day:
+    if not home:
+        return "The sitter watches kids at home. Put them in their crib or room first."
+    if all(k.sitter_day == gs.day for k in home):
         return "The sitter is already here today."
-    if gs.money < SITTER_PRICE:
-        return f"A babysitter costs ${SITTER_PRICE} for the day."
-    gs.money -= SITTER_PRICE
-    b.sitter_day = gs.day
-    gs.say(f"A babysitter will feed, change and play with {b.name} at home for the rest of today.")
+    price = sitter_price(gs)
+    if gs.money < price:
+        return f"A babysitter costs ${price} for the day."
+    gs.money -= price
+    for k in home:
+        k.sitter_day = gs.day
+    names = " and ".join(k.name for k in home)
+    gs.say(f"A babysitter will feed, change and play with {names} at home for the rest of today.")
     return None
 
 

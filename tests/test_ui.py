@@ -766,8 +766,12 @@ def test_every_job_shift_is_a_mini_game():
         if app.patrol:                                   # police & fire: calls out in town
             for _ in range(5):
                 app.frame([])
-            for _ in range(4):
-                app.resolve_call(True, "handled")
+            if app.patrol["dept"] == "police":
+                app.patrol["points"] = 10
+                app.finish_police_patrol()
+            else:
+                for _ in range(4):
+                    app.resolve_call(True, "handled")
             assert app.scene == "world" and gs.shifts == 1 and not app.drive, key
             continue
         assert app.scene != "world", key
@@ -915,25 +919,37 @@ def test_several_kids_follow_you_and_the_family_menu_lets_you_pick():
 
 
 def test_police_patrol_calls_and_swat_selection():
-    from brady import civic
+    from brady import civic, traffic
     app = new_app()
     gs = app.gs
     gs.academy["police"], gs.job, gs.slot, gs.energy = 3, "police", 0, 100
     app.begin_shift()
-    assert app.drive["vehicle"] == "cruiser" and app.patrol["call"]
-    call = app.patrol["call"]
-    app.me.x, app.me.y = call["pos"]
-    app.drive["speed"] = 0
-    app.update_patrol(1 / 60)
-    if call["spray"]:
-        app.resolve_call(True, "x")
-    else:
-        assert app.popup and len(app.popup.options) == 3
-        app.answer_call(call["correct"])
-    assert app.patrol["good"] == 1
+    assert app.drive["vehicle"] == "cruiser" and app.patrol["dept"] == "police"
+    # a speeder: tail them and they pull over
+    car = traffic.spawn(gs.rng, "speeder")
+    car.drunk = False
+    app.traffic_cars().append(car)
+    app.me.x, app.me.y = car.pos
+    car.stopped = True
+    app.traffic_stop(car)
+    assert app.popup.title.startswith("Traffic stop")
+    app.choose(0)                                        # write a ticket
+    assert app.patrol["points"] == 1 and app.patrol["tickets"] == 1
+    # a stolen-car pursuit
+    thief = traffic.spawn(gs.rng, "stolen")
+    app.traffic.append(thief)
+    import pygame
+    app.patrol["call"] = {"name": "Stolen car", "place": "the streets", "pos": thief.pos, "car": thief,
+                          "deadline": pygame.time.get_ticks() + 60000, "spray": False}
+    for _ in range(200):
+        app.me.x, app.me.y = thief.pos
+        app.update_police_patrol(1 / 60)
+        if not app.patrol["call"]:
+            break
+    assert app.patrol["pursuits"] == 1 and app.patrol["points"] == 4
     app.frame([])
-    for _ in range(3):
-        app.resolve_call(False, "x")
+    app.patrol["t0"] -= 10 ** 6                          # end of the shift
+    app.update_police_patrol(1 / 60)
     assert not app.patrol and gs.shifts == 1
     gs.tenure["police"], gs.civic_rank["police"] = 50, 3
     gs.traits["athletic"] = gs.traits["power"] = 7
@@ -946,6 +962,27 @@ def test_police_patrol_calls_and_swat_selection():
     app.m["t0"] -= 100000
     app.frame([])
     assert gs.job == "swat" and civic.rank_index(gs) == 3
+
+
+def test_leaving_the_bushes():
+    app = new_app()
+    gs = app.gs
+    gs.money = 100
+    app.warp("bushes")
+    exits = [h for h in app.hotspots() if h.key == "exit"]
+    assert len(exits) == 2
+    app.me.x, app.me.y = exits[1].zone.center              # the east end works too
+    app.choose(0)
+    assert app.room == "town"
+    stand_on(app, "bus:0")
+    labels = [o.label for o in app.active_popup().options]
+    app.choose(labels.index("Ride to The Bushes"))
+    app.finish_ride()
+    assert app.room == "bushes"
+    stand_on(app, "bushes_bus")
+    app.choose(0)
+    app.finish_ride()
+    assert app.room == "town"
 
 
 def test_drunk_driving_gets_you_arrested():

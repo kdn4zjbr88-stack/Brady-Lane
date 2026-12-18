@@ -54,6 +54,7 @@ LOTS = [
 LOT_BY_KEY = {lot.key: lot for lot in LOTS}
 SIZE = (2300, 1240)
 ROAD_Y = (560, 700)
+BUS_STOP = (1010, 745)          # on the south sidewalk, between Birch Bungalow and Oakridge Colonial
 
 
 def down_payment(lot: Lot) -> int:

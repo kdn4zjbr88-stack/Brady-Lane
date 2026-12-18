@@ -54,11 +54,16 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `bushes.py` The Bushes neighborhood (town gate building "bushes" -> outdoor room "bushes" with 8 LOTS): buy (20%
   down + closing, 52 weekly mortgage payments incl. interest, property tax/HOA bills) or rent (deposit + weekly);
   gs.home_lot makes that house's door lead to the "home" room (old downtown home closed). Sell/end lease moves you
-  back downtown; foreclosure after 5 days overdue, eviction from Bushes rent after 4.
+  back downtown; exits marked at both street ends + a Bushes bus stop (bushes.BUS_STOP), town bus goes there too;
+  foreclosure after 5 days overdue, eviction from Bushes rent after 4.
 - Driving (`ui_drive.py` DriveMixin): C at your parked car (gs.car_pos, default transport.HOME_PARKING) gets in;
   W/S gas/brake, A/D steer, faster on roads, solids block; C parks where you are. Bus still teleports.
   DUI: drunk >= transport.DUI_LEVEL when you start -> dui_chance of being pulled over mid-drive ->
   transport.dui_arrest (night in jail, fine x priors, license suspended, insurance +50%, cops fired).
+- `traffic.py` cars driving the town road grid (right-hand lanes, turn at intersections); drawn by ui_drive TrafficMixin.
+  Police shift (v2, PATROL_SECONDS=150): free patrol in the cruiser with dispatch: tail speeders (red mph tag) to pull
+  them over -> ticket / breathalyzer+arrest (drunk) / warning; stolen-car pursuits (stay within 140px for 3s);
+  dispatch calls at buildings; perf = points/POINTS_FOR_PERFECT(10).
 - Police & fire shifts are patrols ("patrol:police"/"patrol:fire"): drive the cruiser/engine to PATROL_CALLS real
   calls at town buildings (civic.POLICE_CALLS/FIRE_CALLS): stop out front and pick the right response, or hold
   SPACE to spray burning buildings; perf = calls handled well. SWAT (job "swat", shares PD rank/pension):
@@ -137,6 +142,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 20. Raise multiple kids at once; fisherman shifts are a trawler net-fishing trip out at sea.
 21. Police/fire patrol real calls around town in the cruiser/fire engine, SWAT by selection for veteran cops, real
     car driving, and DUI stops with jail and consequences.
+22. Clear ways out of The Bushes (marked exits, bus), and a real police patrol: town traffic, speeders, traffic stops,
+    stolen-car pursuits and dispatch calls.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

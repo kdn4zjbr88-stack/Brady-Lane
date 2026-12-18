@@ -53,12 +53,26 @@ class LifeMixin:
 
     # ================================================================ bus and car
     def bus_popup(self, i):
+        """i = the stop you're at (-1 = The Bushes)."""
         U = _ui()
         gs = self.gs
-        opts = [U.Option(f"Ride to {name}", f"${transport.BUS_FARE} fare",
-                         (lambda j=j: self.take_bus(j)) if gs.money >= transport.BUS_FARE else None)
+        ok = gs.money >= transport.BUS_FARE
+        opts = [U.Option(f"Ride to {name}", f"${transport.BUS_FARE} fare", (lambda j=j: self.take_bus(j)) if ok else None)
                 for j, (_, _, name) in enumerate(BUS_STOPS) if j != i]
-        return U.Popup(f"Bus stop: {BUS_STOPS[i][2]}", opts, text="Genitopia Transit runs all day and all night.")
+        if i != -1:
+            opts.append(U.Option("Ride to The Bushes", f"${transport.BUS_FARE} fare · the fancy neighborhood",
+                                 self.bus_to_bushes if ok else None))
+        here = "The Bushes" if i == -1 else BUS_STOPS[i][2]
+        return U.Popup(f"Bus stop: {here}", opts, text="Genitopia Transit runs all day and all night.")
+
+    def bus_to_bushes(self):
+        if self.gs.money < transport.BUS_FARE:
+            return self.show_toast(f"The bus fare is ${transport.BUS_FARE}.")
+        self.gs.money -= transport.BUS_FARE
+        self.gs.bus_rides += 1
+        self.gs.say("You ride the bus out to The Bushes. Big houses. Bigger hedges.")
+        from .bushes import BUS_STOP
+        self.start_ride("bus", (BUS_STOP[0], BUS_STOP[1] - 30), "The Bushes", room="bushes")
 
     def take_bus(self, j):
         err = transport.ride_bus(self.gs, j)
@@ -67,14 +81,14 @@ class LifeMixin:
         x, y, name = BUS_STOPS[j]
         self.start_ride("bus", (x, y + 20), name)
 
-    def start_ride(self, kind, pos, label):
+    def start_ride(self, kind, pos, label, room="town"):
         self.popup = None
         self.ride = {"kind": kind, "car": self.gs.car if kind == "car" else "bus", "t0": pygame.time.get_ticks(),
-                     "pos": pos, "label": label}
+                     "pos": pos, "label": label, "room": room}
         self.scene = "ride"
 
     def finish_ride(self):
-        self.warp("town", self.ride["pos"])
+        self.warp(self.ride.get("room", "town"), self.ride["pos"])
         self.scene = "world"
         self.after_action()
 
@@ -520,6 +534,7 @@ class LifeMixin:
 
     def town_vehicles(self, drawables, view, ox, oy):
         s = self.screen
+        self.draw_traffic(drawables, view, ox, oy)
         self.town_folk(drawables, view, ox, oy)
         x, y, ang = self.bus_position()
         if view.collidepoint(x, y):

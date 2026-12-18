@@ -1485,6 +1485,21 @@ def _neighborhood(s, room, rng):
     grad(s, sign, (70, 120, 65), (45, 85, 45), 10)
     t = font(24).render("THE BUSHES", True, (250, 245, 220))
     s.blit(t, t.get_rect(center=sign.center))
+    for x, text in ((10, "<  TO GENITOPIA"), (w - 200, "TO GENITOPIA  >")):      # exit signs at both ends
+        r = pygame.Rect(x, y1 + 30, 190, 40)
+        soft_shadow(s, r, (4, 6), 70, 8, 2)
+        grad(s, r, (60, 110, 190), (40, 80, 150), 8)
+        tt = font(17).render(text, True, (255, 255, 255))
+        s.blit(tt, tt.get_rect(center=r.center))
+    from .bushes import BUS_STOP
+    bx, by = BUS_STOP                                           # bus shelter
+    sh = pygame.Rect(bx - 40, by - 30, 80, 20)
+    alpha_rect(s, (0, 0, 0, 60), sh.move(4, 6), 4)
+    grad(s, sh, (60, 150, 200), (40, 110, 160), 4)
+    pygame.draw.rect(s, (90, 90, 96), (bx + 46, by - 48, 4, 48))
+    ball(s, (240, 200, 60), (bx + 48, by - 52), 10, steps=4)
+    tb = font(9).render("BUS", True, (40, 40, 40))
+    s.blit(tb, tb.get_rect(center=(bx + 48, by - 52)))
 
 
 def paint_extra(s, kind, r, rng) -> bool:

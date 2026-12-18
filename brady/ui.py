@@ -259,6 +259,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         self.goers: list[ClubGoer] = []
         self.drive = None
         self.patrol = None
+        self.traffic = None
         self.popup: Popup | None = None
         self.phone_open = False
         self.phone_tab = "swipe"
@@ -433,6 +434,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         return pygame.Rect(self.me.x - 16, self.me.y - 10, 32, 20)
 
     def move(self, dt):
+        if self.room == "town":
+            self.update_traffic(dt)
         if self.drive:
             if self.room != "town":
                 self.drive = None
@@ -976,6 +979,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             return Popup(b.name, [Option("Go inside", sub, lambda: self.warp(b.key))])
         if key in ("pd_desk", "fd_desk", "pd_academy", "fd_academy"):
             return self.civic_popup(key, spot)
+        if key == "bushes_bus":
+            return self.bus_popup(-1)
         if key.startswith("folk:"):
             return self.folk_popup(int(key[5:]))
         if key.startswith("bus:"):

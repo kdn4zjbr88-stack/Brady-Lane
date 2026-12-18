@@ -18,7 +18,213 @@ def _ui():
     return ui
 
 
-class DriveMixin:
+# ================================================================ police patrol v2 + town traffic
+PATROL_SECONDS = 150
+POINTS_FOR_PERFECT = 10
+
+
+class TrafficMixin:
+    def traffic_cars(self):
+        if getattr(self, "traffic", None) is None:
+            from . import traffic as T
+            self.traffic = T.make_traffic()
+        return self.traffic
+
+    def update_traffic(self, dt):
+        from . import traffic as T
+        for car in self.traffic_cars():
+            T.step(car, dt)
+
+    def draw_traffic(self, drawables, view, ox, oy):
+        s = self.screen
+        patrol = getattr(self, "patrol", None) and self.patrol["dept"] == "police"
+        U = _ui()
+        for car in self.traffic_cars():
+            x, y = car.pos
+            if not view.collidepoint(x, y):
+                continue
+            key = car.color
+            drawables.append((y + 18, lambda key=key, x=x, y=y, a=car.heading: scenery.car_top(s, key, (x - ox, y - oy), a)))
+            if patrol and car.kind in ("speeder", "stolen"):
+                label = "STOLEN!" if car.kind == "stolen" else f"{car.mph} mph"
+                col = (255, 90, 80)
+
+                def tag(x=x, y=y, label=label, col=col, stopped=car.stopped):
+                    t = U.F(13).render("PULLED OVER" if stopped else label, True, (255, 255, 255))
+                    r = t.get_rect(center=(x - ox, y - oy - 40))
+                    scenery.alpha_rect(s, (*col, 200) if not stopped else (60, 120, 200, 200), r.inflate(10, 6), 6)
+                    s.blit(t, r)
+                drawables.append((y + 19, tag))
+
+    # ---------------------------------------------------------------- the police shift
+    def start_police_patrol(self):
+        now = pygame.time.get_ticks()
+        self.patrol.update({"t0": now, "points": 0, "next_call": now + 5000, "next_speeder": now + 3000,
+                            "tickets": 0, "arrests": 0, "calls_ok": 0, "pursuits": 0})
+        self.gs.say("Dispatch: \"Unit 12, cruise the streets. Tail any speeders to pull them over. We'll radio calls.\"")
+
+    def police_time_left(self):
+        return max(0.0, PATROL_SECONDS - (pygame.time.get_ticks() - self.patrol["t0"]) / 1000)
+
+    def update_police_patrol(self, dt):
+        from . import traffic as T
+        gs, p = self.gs, self.patrol
+        now = pygame.time.get_ticks()
+        rng = gs.rng
+        cars = self.traffic_cars()
+        if self.police_time_left() <= 0 and not (p["call"] and p["call"].get("car")) and not self.popup:
+            return self.finish_police_patrol()
+        # new radio calls
+        if not p["call"] and now >= p["next_call"] and self.police_time_left() > 25:
+            if rng.random() < 0.35:
+                car = T.spawn(rng, "stolen")
+                cars.append(car)
+                p["call"] = {"name": "Stolen car fleeing", "place": "the streets", "pos": car.pos, "car": car,
+                             "deadline": now + 45000, "spray": False}
+                gs.say("DISPATCH: \"All units, STOLEN VEHICLE fleeing! Get on its tail and box it in!\"")
+            else:
+                self.next_call()
+                p["call"]["deadline"] = now + int((math.hypot(p["call"]["pos"][0] - self.me.x,
+                                                              p["call"]["pos"][1] - self.me.y) / 300 + 22) * 1000)
+        # speeders appear now and then
+        live = [c for c in cars if c.kind == "speeder"]
+        if len(live) < 2 and now >= p["next_speeder"]:
+            cars.append(T.spawn(rng, "speeder"))
+            p["next_speeder"] = now + rng.randint(9000, 16000)
+        me = (self.me.x, self.me.y)
+        # tail a speeder long enough and they pull over
+        for car in list(cars):
+            if car.kind != "speeder" or car.stopped:
+                continue
+            if math.dist(me, car.pos) < 120:
+                car.near_time += dt
+                if car.near_time >= 1.0:
+                    car.stopped = True
+                    self.traffic_stop(car)
+            else:
+                car.near_time = max(0.0, car.near_time - dt)
+        c = p["call"]
+        if not c:
+            return
+        if c.get("car"):                                    # pursuit
+            car = c["car"]
+            c["pos"] = car.pos
+            if math.dist(me, car.pos) < 140:
+                car.near_time += dt
+                if car.near_time >= 3.0:
+                    car.stopped = True
+                    cars.remove(car)
+                    p["pursuits"] += 1
+                    return self.police_score(3, "Boxed in! Suspect in cuffs, stolen car recovered.")
+            if now > c["deadline"]:
+                cars.remove(car)
+                return self.police_score(-1, "The stolen car got away. Dispatch is not impressed.")
+            return
+        if now > c["deadline"]:
+            self.popup = None
+            return self.police_score(-1, "Too slow. Another unit took the call.")
+        if math.dist(me, c["pos"]) < 170 and abs(self.drive["speed"]) < 80 and not self.popup:
+            U = _ui()
+            self.popup = U.Popup(f"{c['name']} at {c['place']}",
+                                 [U.Option(o, "", (lambda i=i: self.answer_call(i))) for i, o in enumerate(c["options"])],
+                                 text="What do you do?")
+
+    def traffic_stop(self, car):
+        U = _ui()
+        right = 1 if car.drunk else 0
+        opts = [("Write a speeding ticket", 0), ("Breathalyzer, then arrest", 1), ("Let them off with a warning", 2)]
+
+        def handle(choice, car=car):
+            self.popup = None
+            if choice == right:
+                pts = 2 if car.drunk else 1
+                if car.drunk:
+                    self.patrol["arrests"] += 1
+                    self.traffic.remove(car)
+                    msg = "They blow a 0.14. DUI arrest. Good catch."
+                else:
+                    self.patrol["tickets"] += 1
+                    msg = f"Ticket written: {car.mph} in a {35}. They grumble and drive off slower."
+                self.police_score(pts, msg, call=False)
+            elif choice == 2:
+                msg = ("You let a DRUNK driver go. They hit a mailbox a block later." if car.drunk
+                       else "A warning. They thank you and promise to slow down.")
+                self.police_score(-1 if car.drunk else 0, msg, call=False)
+            else:
+                self.police_score(-1, "That was the wrong call. Their lawyer will hear about it.", call=False)
+            if car in self.traffic:
+                car.stopped, car.kind, car.speed = False, "civilian", 30 * 8
+        self.popup = U.Popup(f"Traffic stop: {car.mph} mph in a 35", [U.Option(t, "", (lambda i=i: handle(i)))
+                                                                         for t, i in opts],
+                             text="The driver squints at you" + (" and smells like a brewery." if car.drunk
+                                                                 else ". \"Was I going too fast, officer?\""))
+
+    def police_score(self, pts, text, call=True):
+        gs, p = self.gs, self.patrol
+        p["points"] += pts
+        gs.say(("+" if pts > 0 else "") + f"{pts} · {text}")
+        self.show_toast(text, (100, 205, 140) if pts > 0 else (232, 86, 86))
+        if call:
+            if pts > 0:
+                p["calls_ok"] += 1
+            p["call"] = None
+            p["next_call"] = pygame.time.get_ticks() + gs.rng.randint(12000, 20000)
+
+    def finish_police_patrol(self):
+        gs, p = self.gs, self.patrol
+        perf = max(0.0, min(1.0, p["points"] / POINTS_FOR_PERFECT))
+        for car in [c for c in self.traffic_cars() if c.kind != "civilian"]:
+            self.traffic.remove(car)
+        self.patrol = None
+        self.drive = None
+        self.popup = None
+        self._unstick()
+        self.warp_followers()
+        gs.say(f"End of patrol: {p['tickets']} tickets, {p['arrests']} DUI arrests, {p['calls_ok']} calls handled, "
+               f"{p['pursuits']} pursuits won. Score {p['points']}.")
+        err = jobs.work(gs, perf)
+        if err:
+            self.show_toast(err)
+        self.after_action()
+
+    def draw_police_hud(self):
+        U = _ui()
+        s, p = self.screen, self.patrol
+        left = self.police_time_left()
+        box = pygame.Rect(U.W // 2 - 280, 74, 560, 62)
+        U.panel(s, box, 215, 12)
+        c = p["call"]
+        if c and c.get("car"):
+            k = c["car"].near_time / 3
+            line = f"PURSUIT: stay on the stolen car! {int(k * 100)}% boxed in · {int((c['deadline'] - pygame.time.get_ticks()) / 1000)}s"
+        elif c:
+            line = f"CALL: {c['name']} at {c['place']} · {int(max(0, c['deadline'] - pygame.time.get_ticks()) / 1000)}s"
+        else:
+            line = "Cruise the streets · tail a speeder (red tag) to pull them over"
+        t1 = U.F(17).render(line, True, (255, 220, 90))
+        s.blit(t1, t1.get_rect(center=(box.centerx, box.y + 20)))
+        t2 = U.F(13, False).render(f"Patrol {int(left) // 60}:{int(left) % 60:02d} left · score {p['points']} · "
+                                   f"{p['tickets']} tickets · {p['arrests']} arrests · {p['calls_ok']} calls",
+                                   True, U.TEXT)
+        s.blit(t2, t2.get_rect(center=(box.centerx, box.y + 44)))
+        if c:
+            self._edge_arrow(c["pos"])
+
+    def _edge_arrow(self, pos):
+        U = _ui()
+        ox, oy = self.camera()
+        tx, ty = pos[0] - ox, pos[1] - oy
+        if 0 < tx < U.W and 0 < ty < U.H:
+            return
+        cx, cy = U.W / 2, U.H / 2
+        a = math.atan2(ty - cy, tx - cx)
+        ex, ey = cx + math.cos(a) * 300, cy + math.sin(a) * 220
+        pygame.draw.polygon(self.screen, (255, 220, 80), [(ex + math.cos(a) * 26, ey + math.sin(a) * 26),
+                                                          (ex + math.cos(a + 2.5) * 18, ey + math.sin(a + 2.5) * 18),
+                                                          (ex + math.cos(a - 2.5) * 18, ey + math.sin(a - 2.5) * 18)])
+
+
+class DriveMixin(TrafficMixin):
     # ================================================================ getting in and out
     def car_spot(self):
         return self.gs.car_pos or transport.HOME_PARKING
@@ -185,11 +391,13 @@ class DriveMixin:
         self.start_driving("cruiser" if dept == "police" else "engine", patrol=True)
         gs.say("You climb into the " + ("squad car. Radio crackles: \"Unit 12, you're on.\"" if dept == "police"
                                         else "fire engine. The tones drop. \"Engine 1, respond.\""))
+        if dept == "police":
+            return self.start_police_patrol()
         self.next_call()
 
     def next_call(self):
         gs, p = self.gs, self.patrol
-        if p["i"] >= civic.PATROL_CALLS:
+        if p["dept"] != "police" and p["i"] >= civic.PATROL_CALLS:
             return self.finish_patrol()
         rng = gs.rng
         calls = civic.POLICE_CALLS if p["dept"] == "police" else civic.FIRE_CALLS
@@ -207,10 +415,12 @@ class DriveMixin:
             call["options"] = [how[i] for i in order]
             call["correct"] = order.index(0)
         p["call"] = call
-        gs.say(f"DISPATCH: {name} at {b.name}! ({p['i'] + 1}/{civic.PATROL_CALLS})")
+        gs.say(f"DISPATCH: {name} at {b.name}!" + ("" if p["dept"] == "police" else f" ({p['i'] + 1}/{civic.PATROL_CALLS})"))
 
     def update_patrol(self, dt):
         p = self.patrol
+        if p and p["dept"] == "police":
+            return self.update_police_patrol(dt)
         c = p and p["call"]
         if not c:
             return
@@ -237,6 +447,9 @@ class DriveMixin:
     def answer_call(self, i):
         c = self.patrol["call"]
         self.popup = None
+        if self.patrol["dept"] == "police":
+            return self.police_score(2 if i == c["correct"] else -1, c["result"] if i == c["correct"] else
+                                     f"\"{c['options'][i]}\"... That did NOT go well. Your sergeant hears about it.")
         if i == c["correct"]:
             self.resolve_call(True, c["result"])
         else:
@@ -303,6 +516,8 @@ class DriveMixin:
         U = _ui()
         s = self.screen
         p = self.patrol
+        if p and p["dept"] == "police":
+            return self.draw_police_hud()
         c = p and p["call"]
         if not c:
             return
@@ -325,3 +540,5 @@ class DriveMixin:
                    (ex + math.cos(a + 2.5) * 18, ey + math.sin(a + 2.5) * 18),
                    (ex + math.cos(a - 2.5) * 18, ey + math.sin(a - 2.5) * 18)]
             pygame.draw.polygon(s, (255, 220, 80), pts)
+
+

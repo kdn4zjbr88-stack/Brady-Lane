@@ -559,7 +559,11 @@ ROOMS = {r.key: r for r in (
     _chapel(), _gym(), _casino(), _base(), _university(), _bowl(), _exchange(), _grocery(), _dealer(), _navy(), _barber(), _police(), _fire(), _bushes(), _kidhome())}
 for _room in ROOMS.values():
     w, h = _room.size
-    if _room.key == "bushes":                 # the neighborhood's way out is the west end of its street
-        _room.hotspots.append(Hotspot("exit", Rect(0, 560, 90, 140), "Back to Genitopia"))
+    if _room.key == "bushes":                 # ways out: both ends of the street, plus a bus stop
+        _room.hotspots.append(Hotspot("exit", Rect(0, 540, 120, 180), "Back to Genitopia"))
+        _room.hotspots.append(Hotspot("exit", Rect(w - 120, 540, 120, 180), "Back to Genitopia"))
+        from .bushes import BUS_STOP
+        _room.hotspots.append(Hotspot("bushes_bus", Rect(BUS_STOP[0] - 60, BUS_STOP[1] - 60, 120, 100),
+                                      "Bus stop"))
         continue
     _room.hotspots.append(Hotspot("exit", Rect(w // 2 - 70, h - 60, 140, 60), "Exit"))

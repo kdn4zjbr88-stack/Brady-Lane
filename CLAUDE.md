@@ -57,7 +57,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   back downtown; exits marked at both street ends + a Bushes bus stop (bushes.BUS_STOP), town bus goes there too;
   foreclosure after 5 days overdue, eviction from Bushes rent after 4.
 - Driving (`ui_drive.py` DriveMixin): C at your parked car (gs.car_pos, default transport.HOME_PARKING) gets in;
-  W/S gas/brake, A/D steer, faster on roads, solids block; C parks where you are. Bus still teleports.
+  W/S gas/brake, A/D steer (smoothed, slower at speed, lane assist settles onto the street grid when you let go;
+  car 400 / cruiser 540 / engine 340 px/s on roads), slides along solids; C parks where you are. Bus still teleports.
   DUI: drunk >= transport.DUI_LEVEL when you start -> dui_chance of being pulled over mid-drive ->
   transport.dui_arrest (night in jail, fine x priors, license suspended, insurance +50%, cops fired).
 - `traffic.py` cars driving the town road grid (right-hand lanes, turn at intersections); drawn by ui_drive TrafficMixin.
@@ -144,6 +145,7 @@ Owner plays on a Mac via the browser link; keep everything playable there.
     car driving, and DUI stops with jail and consequences.
 22. Clear ways out of The Bushes (marked exits, bus), and a real police patrol: town traffic, speeders, traffic stops,
     stolen-car pursuits and dispatch calls.
+23. Much easier car/fire-engine handling, and less lag in the rain (scenery.rain uses a cached colorkeyed tile).
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

@@ -301,35 +301,49 @@ class DriveMixin(TrafficMixin):
             steer += math.sin(now / 500) * min(1.0, (gs.drunk - 30) / 60)
         x, y = self.me.x, self.me.y
         on_road = any(r.collidepoint(x, y) for r in ROADS) or any(r.collidepoint(x, y) for r in SIDEWALKS)
-        vmax = (480 if d["vehicle"] == "engine" else 560) if on_road else 220
+        vmax = {"engine": 340, "cruiser": 540}.get(d["vehicle"], 400) if on_road else 190
         if throttle > 0:
-            d["speed"] += 420 * dt
+            d["speed"] += (320 if d["speed"] >= 0 else 600) * dt
         elif throttle < 0:
-            d["speed"] -= 650 * dt
+            d["speed"] -= (600 if d["speed"] > 0 else 260) * dt
         else:
-            d["speed"] *= max(0.0, 1 - 1.8 * dt)
+            d["speed"] *= max(0.0, 1 - 2.2 * dt)
         if d["speed"] > vmax:
             d["speed"] = max(vmax, d["speed"] - 700 * dt)
-        d["speed"] = max(-180.0, d["speed"])
-        grip = min(1.0, abs(d["speed"]) / 140)
-        d["angle"] += steer * 2.7 * grip * (1 if d["speed"] >= 0 else -1) * dt
+        d["speed"] = max(-150.0, d["speed"])
+        # smooth the wheel: steering eases in/out instead of snapping, and turns slower at speed
+        sv = d.get("steer", 0.0)
+        sv += max(-dt * 5, min(dt * 5, steer - sv))
+        d["steer"] = sv
+        grip = min(1.0, abs(d["speed"]) / 120)
+        rate = 2.1 - 0.9 * min(1.0, abs(d["speed"]) / 400)     # rad/s: nimble slow, gentle fast
+        d["angle"] += sv * rate * grip * (1 if d["speed"] >= 0 else -1) * dt
+        if abs(steer) < 0.05 and abs(d["speed"]) > 40:          # lane assist: settle onto the street grid
+            q = math.pi / 2
+            target = round(d["angle"] / q) * q
+            diff = target - d["angle"]
+            if abs(diff) < 0.8:
+                d["angle"] += diff * min(1.0, 3.0 * dt)
         nx = x + math.cos(d["angle"]) * d["speed"] * dt
         ny = y + math.sin(d["angle"]) * d["speed"] * dt
         solids = self.solids()
         w, h = TOWN_SIZE
 
         def free(px, py):
-            return 30 < px < w - 30 and 30 < py < h - 20 and pygame.Rect(px - 22, py - 18, 44, 36).collidelist(solids) == -1
+            return 30 < px < w - 30 and 30 < py < h - 20 and pygame.Rect(px - 16, py - 13, 32, 26).collidelist(solids) == -1
         if free(nx, ny):
             self.me.x, self.me.y = nx, ny
         else:
             hit = abs(d["speed"])
-            if free(nx, y):
+            if free(nx, y):                                     # slide along walls instead of bouncing
                 self.me.x = nx
+                d["speed"] *= 0.85
             elif free(x, ny):
                 self.me.y = ny
-            d["speed"] *= -0.25
-            if hit > 330 and now > d["bump_until"] and not d["patrol"]:
+                d["speed"] *= 0.85
+            else:
+                d["speed"] *= -0.2
+            if hit > 300 and now > d["bump_until"] and not d["patrol"] and not (free(nx, y) or free(x, ny)):
                 d["bump_until"] = now + 3000
                 if gs.rng.random() < 0.5:
                     transport.fender_bender(gs)

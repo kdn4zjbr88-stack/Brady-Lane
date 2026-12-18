@@ -1000,3 +1000,32 @@ def test_drunk_driving_gets_you_arrested():
     app.update_drive(1 / 60)
     assert not app.drive and app.room == "police" and gs.dui_count == 1
     assert transport.can_drive(gs) and "suspended" in transport.can_drive(gs)
+
+
+def test_driving_is_forgiving_and_rain_is_cheap(monkeypatch):
+    import math
+    import pygame
+    from brady import scenery
+    app = new_app()
+    keys = {pygame.K_w}
+
+    class K:
+        def __getitem__(self, k):
+            return k in keys
+    monkeypatch.setattr(pygame.key, "get_pressed", lambda: K())
+    app.me.x, app.me.y = 1000, 1724
+    app.drive = {"vehicle": "sedan", "angle": 0.0, "speed": 0.0, "patrol": None, "bump_until": 0, "dui_at": None}
+    for _ in range(120):
+        app.update_drive(1 / 60)
+    assert app.drive["speed"] <= 400
+    keys.add(pygame.K_d)
+    for _ in range(40):
+        app.update_drive(1 / 60)
+    keys.discard(pygame.K_d)
+    for _ in range(90):
+        app.update_drive(1 / 60)
+    deg = math.degrees(app.drive["angle"]) % 90
+    assert min(deg, 90 - deg) < 6          # lane assist finished the turn onto the street grid
+    app.gs.raining = True
+    app.frame([])
+    scenery.rain(app.screen, 12345)

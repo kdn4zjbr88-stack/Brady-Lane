@@ -467,15 +467,36 @@ def _glow_sprite(r, col):
     return g
 
 
-def rain(surf, ticks, rng=random.Random(3)):
+RAIN_TILE = 256
+
+
+def _rain_tile():
+    """A cached, tileable sheet of rain streaks (colorkeyed, so blits are cheap)."""
+    t = _cache.get("rain_tile")
+    if t is None:
+        T = RAIN_TILE
+        t = pygame.Surface((T, T))
+        t.fill((0, 0, 0))
+        r = random.Random(3)
+        for _ in range(26):
+            x, y = r.randrange(T), r.randrange(T)
+            for dx in (0, T, -T):                      # draw wrapped copies so the tile is seamless
+                for dy in (0, T, -T):
+                    pygame.draw.line(t, (190, 205, 235), (x + dx, y + dy), (x + dx - 4, y + dy + 14), 1)
+        t.set_colorkey((0, 0, 0), pygame.RLEACCEL)
+        _cache["rain_tile"] = t
+    return t
+
+
+def rain(surf, ticks, rng=None):
     w, h = surf.get_size()
-    tint = pygame.Surface((w, h), pygame.SRCALPHA)
-    tint.fill((60, 70, 100, 50))
-    surf.blit(tint, (0, 0))
-    for i in range(220):
-        x = (i * 97 + ticks * 0.25) % (w + 100) - 50
-        y = (i * 53 + ticks * 0.9) % (h + 40) - 20
-        pygame.draw.line(surf, (190, 205, 235), (x, y), (x - 4, y + 14), 1)
+    surf.fill((200, 205, 225), special_flags=pygame.BLEND_RGB_MULT)   # gloomy tint, no per-frame alloc
+    t, T = _rain_tile(), RAIN_TILE
+    ox = int(ticks * 0.25) % T
+    oy = int(ticks * 0.9) % T
+    for y in range(oy - T, h, T):
+        for x in range(ox - T, w, T):
+            surf.blit(t, (x, y))
 
 
 # ---- interiors ---------------------------------------------------------------------

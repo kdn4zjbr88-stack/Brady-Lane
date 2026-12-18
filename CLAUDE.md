@@ -1,7 +1,8 @@
 # Brady (Genitopia) — project notes for Claude
 
 Adults-only cartoon life sim in pygame-ce, set in the town of **Genitopia**. The player is a penis or vagina mascot
-who must survive **100 days** (food, water, sleep, bills), work, date, raise kids, gamble, fight in wars, etc.
+who lives an open-ended life (no day limit since request 18; 1 day = 1 month, you age a year every 12 days):
+food, water, sleep, bills, work, date, raise kids, gamble, fight in wars, etc.
 Owner plays on a Mac via the browser link; keep everything playable there.
 
 ## Ground rules agreed with the owner (keep honouring these)
@@ -40,6 +41,13 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `body.py` tattoos (Ink & Steel tattoo chair, max 4, partner's-name tattoo, laser removal; drawn by art `_tattoo`)
   and pube styling at Short & Curlies barber (styles grow out, bush after 14 days, dye, rhinestones; art `_pubes`).
   During deployments `gs.on_deployment` slows stat decay (meals/rest provided).
+- `baby.py` raising your kid: stages newborn/baby/toddler/kid by age (1 day = 1 month), feeding (formula, baby
+  food jars, meals), diapers (buy at pharmacy/grocery; potty training ends them), happiness, health, sickness,
+  pediatric checkups at the clinic every few days, milestones, birthdays/parties, babysitter, school at age 5,
+  Family Services on neglect (hunger, dirty diapers, missed doctors). Partner only helps overnight. Art `_paint_kid`.
+- Trait training: `traits.train(gs, key, xp)` (gs.trait_xp, xp_needed grows per level, max 10); SESSIONS
+  (tutor/library at university, lift/cardio/sprints at gym, facial at boutique, darts at bar) plus practice in
+  existing activities and JOB_TRAINS per job. T key shows trait progress.
 - `traits.py` innate traits (athletic, power, eye, speed, smarts, looks; 1-10, total 30-38) rolled at setup
   (re-roll button) into gs.traits; used by baseball (swing window/power/beat-out), tryouts, academies, charm.
 - `booze.py` gs.drunk 0-110: bar drink/shots, ballpark beer; tipsy/drunk/wasted, sobers 14/slot, water helps,
@@ -103,6 +111,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
     longer), repeat medals shown, townsfolk walking around, stadium crowds drawn as citizens.
 17. Hook up with townsfolk, drunk vision, police & fire academies/departments (daily duties, promotions, pension),
     innate traits + more playable baseball (tryouts, timing meter).
+18. Train traits (tutors, lifting, practice...), a baby that depends on you (diapers, feeding, checkups) and grows up,
+    and no more 100-day limit: an open-ended normal life.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

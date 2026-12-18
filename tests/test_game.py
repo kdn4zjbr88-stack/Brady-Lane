@@ -174,16 +174,16 @@ def test_starvation_ends_game():
     assert gs.health <= 0
 
 
-def test_surviving_all_days_ends_game():
+def test_life_goes_on_past_100_days():
     gs = new_game()
-    gs.money = 10_000
-    while not gs.game_over:
+    gs.money = 100_000
+    while gs.day <= 130:
         pay_all(gs)
         actions.drink_water(gs)
         actions.eat(gs)
         actions.shower(gs)
         actions.sleep(gs)
-    assert "survived" in gs.end_reason
+    assert not gs.game_over and gs.age == 21 + 130 // 12
 
 
 def test_events_and_flash_sale():
@@ -820,9 +820,11 @@ def test_stockbroker_tip_and_team_stocks():
     assert gs.prices["BALL"] > before
 
 
-def test_game_lasts_100_days():
-    from brady.model import GAME_LENGTH_DAYS
-    assert GAME_LENGTH_DAYS == 100
+def test_you_age_a_year_every_12_days():
+    gs = new_game()
+    assert gs.age == 21
+    gs.day = 13
+    assert gs.age == 22
 
 
 # ---- transport, groceries, fishing, navy ----------------------------------------------
@@ -1240,3 +1242,91 @@ def test_baseball_tryout():
     ab.hits = ["homer", "double"]
     baseball.finish(gs, ab)
     assert gs.on_ballers
+
+
+# ---- training traits, raising a kid ------------------------------------------------------------
+def test_training_levels_up_traits():
+    from brady import traits
+    gs = new_game(30)
+    gs.money, gs.traits["smarts"] = 1000, 4
+    for _ in range(4):                                      # 4 tutor sessions = 16 xp, level 4 needs 14
+        gs.energy = 100
+        assert traits.do_session(gs, "tutor") is None
+    assert gs.traits["smarts"] == 5 and "LEVEL UP" in " ".join(gs.log)
+    gs.traits["power"] = 10
+    traits.train(gs, "power", 50)
+    assert gs.traits["power"] == 10                          # capped
+    from brady import shops
+    gs.traits["athletic"], gs.energy = 5, 100
+    shops.gym_workout(gs)
+    assert gs.trait_xp.get("athletic", 0) >= 1
+
+
+def _parent(seed=31):
+    from brady.model import Baby
+    gs = new_game(seed)
+    gs.baby = Baby(name="Pip", born_day=gs.day, last_checkup=gs.day)
+    gs.formula, gs.diapers, gs.money = 5, 5, 1000
+    return gs, gs.baby
+
+
+def test_baby_needs_diapers_food_and_checkups():
+    from brady import baby
+    gs, b = _parent()
+    gs.advance(3)
+    assert b.diaper > 40 and b.fullness < 80
+    assert baby.change(gs) is None and b.diaper == 0 and gs.diapers == 4
+    assert baby.feed(gs) is None and b.fullness == 100 and gs.formula == 4
+    gs.diapers = 0
+    assert baby.change(gs)                                    # out of diapers
+    b.sick = True
+    b.in_crib = True
+    assert baby.checkup(gs)                                  # bring them along
+    b.in_crib = False
+    day = gs.day
+    assert baby.checkup(gs) is None and not b.sick and b.last_checkup == day
+
+
+def test_dirty_diapers_get_family_services_involved():
+    from brady import baby
+    gs, b = _parent(32)
+    for _ in range(2):
+        b.diaper, b.diaper_ticks = 100, 5
+        b.fullness = 100
+        baby.tick(gs)
+    assert gs.baby is None and any(x.key == "support" for x in gs.bills)
+
+
+def test_baby_grows_up_potty_trains_and_goes_to_school():
+    from brady import baby
+    gs, b = _parent(33)
+    gs.day = b.born_day + 12
+    baby.new_day(gs)
+    assert b.stage == 2 and any("BIRTHDAY" in line for line in gs.log[-4:])
+    gs.baby_food = 2
+    assert baby.feed(gs) is None and gs.baby_food == 1         # toddlers eat jars
+    for _ in range(baby.POTTY_SESSIONS):
+        baby.potty(gs)
+    assert baby.potty_trained(b) and baby.change(gs)
+    assert baby.party(gs) is None and baby.party(gs)           # one party per birthday
+    gs.day = b.born_day + 36
+    b.last_checkup = gs.day
+    baby.new_day(gs)
+    assert b.stage == 3
+    gs.day = b.born_day + baby.SCHOOL_AGE
+    b.last_checkup = gs.day
+    baby.new_day(gs)
+    while gs.weekday in ("Saturday", "Sunday"):
+        gs.day += 1
+    gs.slot = 0
+    assert baby.in_school(gs) and baby.feed(gs)                 # they're at school
+
+
+def test_babysitter_covers_the_crib():
+    from brady import baby
+    gs, b = _parent(34)
+    b.in_crib = True
+    assert baby.hire_sitter(gs) is None
+    b.fullness, b.diaper = 10, 90
+    baby.tick(gs)
+    assert b.fullness >= 70 and b.diaper == 0

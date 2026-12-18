@@ -66,6 +66,9 @@ def academy_done(gs, dept: str, perf: float) -> None:
     perf = min(1.0, perf + 0.1 * bonus(gs, "athletic") + 0.1 * bonus(gs, key))   # natural talent helps
     gs.adjust(energy=-15, hygiene=-15)
     gs.exercise(3, 2)
+    from .traits import train
+    train(gs, "athletic", 1)
+    train(gs, key, 1)
     if perf >= PASS_MARK:
         gs.academy[dept] = gs.academy.get(dept, 0) + 1
         n = gs.academy[dept]

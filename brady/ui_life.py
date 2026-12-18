@@ -157,6 +157,12 @@ class LifeMixin:
             have = gs.pantry.get(g.key, 0)
             opts.append(U.Option(g.name, f"${g.price} · {g.blurb}" + (f" · have {have}" if have else ""),
                                  self.do(food.buy, g.key)))
+        if gs.baby:
+            from . import baby
+            opts += [U.Option(f"Diapers x{baby.DIAPERS_PACK}", f"${baby.DIAPERS_PRICE} · you have {gs.diapers}",
+                              self.do(baby.buy_diapers)),
+                     U.Option(f"Baby food x{baby.BABY_FOOD_PACK}", f"${baby.BABY_FOOD_PRICE} · for toddlers · have "
+                              f"{gs.baby_food}", self.do(baby.buy_baby_food))]
         return U.Popup("Meat & Two Veg market", opts + self.job_options("grocery") + self.chat_option(spot),
                        text="Cheaper than eating out: cook it at home at your fridge or kitchen.")
 

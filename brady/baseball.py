@@ -237,6 +237,10 @@ def finish(gs, ab: AtBat) -> None:
                    "Practice in the batting cage and try again tomorrow.")
         gs.advance()
         return
+    from .traits import train
+    train(gs, "eye", 2 if ab.mode == "practice" else 1)
+    if homers:
+        train(gs, "power", 1)
     if ab.mode == "practice":
         gs.adjust(mood=4 + 2 * homers, energy=-10)
         gs.fame = min(30, gs.fame + (1 if homers else 0))

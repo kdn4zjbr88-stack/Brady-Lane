@@ -125,6 +125,8 @@ def keep(gs, species: str, lbs: float) -> None:
 
 def end_trip(gs, caught: int, baits_used: int) -> None:
     gs.adjust(energy=-8, mood=4)
+    from .traits import train
+    train(gs, "eye", 1)
     if caught:
         gs.say(f"A good day on the pier: {caught} fish. Cook them at home for dinner, or sell them.")
     elif baits_used:

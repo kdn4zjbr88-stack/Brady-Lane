@@ -10,10 +10,10 @@ from typing import Callable
 
 import pygame
 
-from . import (actions, baseball, body, booze, traits, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
+from . import (actions, baby, baseball, body, booze, traits, bills, casino, cycle, events, football, jobs, military, npcs, pets, relationships,
                scenery, shops, stocks, texting, university, upgrades)
 from .art import draw_baby, draw_character, draw_pet, shade
-from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, GAME_LENGTH_DAYS, HAIR_COLORS,
+from .model import (BABY_ACCESSORIES, BODY_COLORS, CHARACTER_TYPES, HAIR_COLORS,
                     ONESIE_COLORS, PIERCINGS, SWIPES_PER_DAY, TOWN_NAME, Character, GameState, Partner,
                     piercing_label)
 from .ui_games import GamesMixin
@@ -189,8 +189,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         self.backdrop()
         t = F(54).render("BRADY", True, ACCENT)
         self.screen.blit(t, t.get_rect(center=(W // 2, 44)))
-        sub = F(17, False).render(f"Life in {TOWN_NAME}. Keep your character healthy, happy and safe for "
-                                  f"{GAME_LENGTH_DAYS} days. Adults only.", True, MUTED)
+        sub = F(17, False).render(f"Live your life in {TOWN_NAME}: work, love, party, raise a family. "
+                                  "Adults only.", True, MUTED)
         self.screen.blit(sub, sub.get_rect(center=(W // 2, 88)))
         for key, b in self.setup_buttons().items():
             if key[0] == "kind":
@@ -765,7 +765,26 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             opts = [Option(f"Attend {gs.major} class", f"{gs.credits}/{university.CREDITS_TO_GRADUATE} credits · pop quiz!",
                            self.pop_quiz if not err else None)]
         text = f"Degrees: {', '.join(gs.degrees)}" if gs.degrees else "Graduate to unlock better jobs."
-        return Popup("Genitopia University", opts + self.chat_option(spot), text=text)
+        text += f"  ·  {traits.progress(gs, 'smarts')}"
+        return Popup("Genitopia University", opts + self.train_options("tutor", "study") + self.chat_option(spot),
+                     text=text)
+
+    def train_options(self, *keys):
+        gs = self.gs
+        out = []
+        for k in keys:
+            label, price, energy, gains, blurb = traits.SESSIONS[k]
+            what = ", ".join(f"+{traits.TRAITS[t][0].lower()}" for t in gains)
+            cost = "Free" if not price or (gs.job == "trainer" and k in ("lift", "cardio", "sprints")) else f"${price}"
+            out.append(Option(label, f"{cost} · {what} · {blurb}", self.do(traits.do_session, k)))
+        return out
+
+    def traits_popup(self):
+        gs = self.gs
+        lines = "  ·  ".join(traits.progress(gs, k) for k in traits.TRAITS)
+        self.popup = Popup("Your traits", [Option("Close", "Train at the gym, university, boutique, bar, cage...",
+                                                  self.close_after(lambda: None))],
+                           anchor=pygame.Rect(self.me.x - 80, self.me.y - 80, 160, 160), text=lines)
 
     def pop_quiz(self):
         gs = self.gs
@@ -983,6 +1002,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if key == "bar":
             return Popup("Bar", [Option("Order a drink", f"${A.DRINK_PRICE} · +Mood · gets you tipsy", self.do(A.drink)),
                                  Option("Round of shots", f"${A.SHOTS_PRICE} · WOOO · gets you drunk fast", self.do(A.shots)),
+                                 *self.train_options("darts"),
                                  *self.job_options("club"), *self.chat_option(spot)])
         if key == "eat":
             opts = [Option("Burger meal", f"${A.MEAL_PRICE} · +45 fullness · junk food", self.do(A.eat)),
@@ -997,14 +1017,21 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             b = gs.baby
             if not b:
                 return Popup("Crib", [Option("An empty crib", "Waiting for a little one...", None)])
-            label = f"Pick up {b.name}" if b.in_crib else f"Put {b.name} in the crib"
-            sub = "They'll come with you" if b.in_crib else "Safe at home while you go out"
-            return Popup("Crib", [Option(label, sub, self.do(A.crib_baby))])
+            where = "their room" if b.stage >= 3 else "the crib"
+            label = f"Bring {b.name} along" if b.in_crib else f"Put {b.name} in {where}"
+            sub = "They'll come with you" if b.in_crib else "Safe at home while you go out (they still need care!)"
+            opts = [Option(label, sub, self.do(A.crib_baby))]
+            if b.in_crib:
+                opts.append(Option("Hire a babysitter for today", f"${baby.SITTER_PRICE} · feeds, changes and plays",
+                                   self.do(baby.hire_sitter) if b.sitter_day != gs.day else None))
+            return Popup("Crib" if b.stage < 3 else f"{b.name}'s room", opts, text=baby.status(gs))
         if key == "pharmacy":
             opts = [Option(f"Condoms x{A.CONDOM_PACK_SIZE}", f"${A.CONDOM_PACK_PRICE}", self.do(A.buy_condoms)),
                     Option("Pregnancy test", f"${A.TEST_PRICE}", self.do(A.pregnancy_test)),
                     Option("Morning-after pill", f"${A.PILL_PRICE} · best within a day", self.do(A.morning_after_pill)),
-                    Option("Baby formula x2", f"${A.FORMULA_PRICE}", self.do(A.buy_formula))]
+                    Option("Baby formula x2", f"${A.FORMULA_PRICE} · you have {gs.formula}", self.do(A.buy_formula)),
+                    Option(f"Diapers x{baby.DIAPERS_PACK}", f"${baby.DIAPERS_PRICE} · you have {gs.diapers}",
+                           self.do(baby.buy_diapers))]
             if gs.character.kind == "vagina":
                 opts += [Option("Pads & tampons x6", f"${A.SUPPLIES_PRICE} · you have {gs.period_supplies}",
                                 self.do(A.buy_supplies)),
@@ -1089,7 +1116,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                                        self.do(shops.buy_or_wear, k)))
                 else:
                     opts.append(Option(label, f"${price} · +{charm} charm", self.do(shops.buy_or_wear, k)))
-            return Popup("Birthday Suits boutique", opts + self.chat_option(spot))
+            return Popup("Birthday Suits boutique", opts + self.train_options("facial") + self.chat_option(spot))
         if key == "chapel":
             partner = relationships.current(gs)
             if gs.relationship == "engaged" and partner:
@@ -1102,8 +1129,10 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             return Popup("Genitopia Chapel", opts + self.chat_option(spot))
         if key in ("workout", "workout2"):
             sub = "Free (you work here)" if gs.job == "trainer" else f"${shops.GYM_PRICE} day pass"
-            return Popup("Pump House Gym", [Option("Work out", f"{sub} · +Fitness", self.do(shops.gym_workout)),
-                                            *self.job_options("gym")])
+            return Popup("Pump House Gym", [Option("Work out", f"{sub} · +Fitness, +strength", self.do(shops.gym_workout)),
+                                            *self.train_options("lift", "cardio", "sprints"),
+                                            *self.job_options("gym")],
+                         text="  ·  ".join(traits.progress(gs, k) for k in ("power", "athletic", "speed")))
         if key == "clinic":
             opts = []
             if gs.in_labor:
@@ -1112,6 +1141,12 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 opts.append(Option("Prenatal checkup", f"${A.CHECKUP_PRICE} · +Health", self.do(A.prenatal_checkup)))
                 opts.append(Option("Talk about ending the pregnancy", "Private and judgement-free",
                                    self.pregnancy_options))
+            if gs.baby:
+                due = baby.checkup_due(gs)
+                opts.append(Option(f"Checkup for {gs.baby.name}", ("Free (you work here)" if gs.job == "nurse" else
+                                   f"${baby.CHECKUP_PRICE}") + (" · SICK" if gs.baby.sick else "")
+                                   + (" · overdue!" if due < 0 else f" · due in {due}d" if due else " · due today"),
+                                   self.do(baby.checkup)))
             opts.append(Option("STI test & treatment", f"${A.CLINIC_PRICE}", self.do(A.clinic)))
             return Popup("Dr. Ova", opts + self.job_options("clinic") + self.chat_option(spot))
         if key == "studio":
@@ -1314,12 +1349,27 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         opts, info = [], []
         b = gs.baby
         if b and not b.in_crib:
-            opts += [Option(f"Feed {b.name}", f"{gs.formula} bottles left",
-                            self.close_after(self.do(A.feed_baby)) if gs.formula else None),
-                     Option(f"Cuddle {b.name}", "+Baby happiness, +Mood", self.close_after(self.do(A.cuddle_baby)))]
-            info.append(f"{b.name}: fed {int(b.fullness)}, happy {int(b.happiness)}" + (" (CRYING)" if b.crying else ""))
+            food = {0: f"{gs.formula} bottles", 1: f"{gs.formula} bottles",
+                    2: f"{gs.baby_food} jars / {gs.formula} bottles", 3: "meal kit or $6"}[b.stage]
+            opts.append(Option(f"Feed {b.name}", food, self.close_after(self.do(baby.feed))))
+            if not baby.potty_trained(b):
+                opts.append(Option("Change diaper", f"{gs.diapers} diapers" + (" · NEEDS IT" if b.diaper > 65 else ""),
+                                   self.close_after(self.do(baby.change))))
+            opts.append(Option(["Cuddle & rock", "Play peekaboo", "Play with blocks", "Play catch"][b.stage],
+                               "+Happiness, +Mood", self.close_after(self.do(baby.play))))
+            if b.stage >= 2:
+                opts.append(Option("Homework help" if baby.age(gs) >= baby.SCHOOL_AGE else "Read a story",
+                                   "+Happiness", self.close_after(self.do(baby.story))))
+            if b.stage == 2 and not baby.potty_trained(b):
+                opts.append(Option("Potty training", f"{b.potty}/{baby.POTTY_SESSIONS} · then no more diapers",
+                                   self.close_after(self.do(baby.potty))))
+            m = baby.age(gs)
+            if m and m % 12 == 0 and b.party_year != m // 12:
+                opts.append(Option("Throw a birthday party!", f"${baby.PARTY_PRICE}", self.close_after(self.do(baby.party))))
+            info.append(baby.status(gs))
         elif b:
-            info.append(f"{b.name} is in the crib at home.")
+            info.append(f"{b.name} is at home" + (" with the babysitter." if b.sitter_day == gs.day else
+                                                 " ALONE. They still get hungry and need changing!"))
         for i, p in enumerate(gs.pets):
             opts += [Option(f"Feed {p.name}", f"{gs.pet_food} cans left",
                             self.close_after(self.do(pets.feed, i)) if gs.pet_food else None),
@@ -1327,7 +1377,10 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             info.append(f"{p.name}: fed {int(p.fullness)}, happy {int(p.happiness)}")
         if not opts:
             return self.show_toast("No baby or pets with you.")
-        self.popup = Popup("Family", opts, text=" · ".join(info))
+        if len(opts) > 8:
+            self.paged("Family", opts, text=" · ".join(info))
+        else:
+            self.popup = Popup("Family", opts, text=" · ".join(info))
 
     def active_popup(self) -> Popup | None:
         if self.popup:
@@ -1481,8 +1534,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
     def draw_hud(self):
         s, gs = self.screen, self.gs
         panel(s, (8, 8, W - 16, 56), 200, 14)
-        s.blit(F(16).render(f"Day {gs.day}/{GAME_LENGTH_DAYS} · {gs.weekday[:3]} · {gs.time_name}", True, TEXT), (22, 17))
-        where = TOWN_NAME if self.room == "town" else ROOMS[self.room].name
+        s.blit(F(16).render(f"Day {gs.day} · {gs.weekday[:3]} · {gs.time_name}", True, TEXT), (22, 17))
+        where = f"Age {gs.age} · " + (TOWN_NAME if self.room == "town" else ROOMS[self.room].name)
         if gs.raining and self.room == "town":
             where += " · raining"
         s.blit(F(13, False).render(where, True, MUTED), (22, 40))
@@ -1497,7 +1550,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         love = f"  ·  Love {int(gs.rel_health)}" if gs.relationship else ""
         info = F(16).render(f"${gs.money}  ·  Condoms {gs.condoms}  ·  Charm {gs.charm}{love}", True, GOOD)
         s.blit(info, info.get_rect(topright=(W - 22, 16)))
-        hint = "P phone · B family · 1-9 choose · F11 fullscreen" if (gs.baby or gs.pets) else "P phone · 1-9 / E choose · F11 fullscreen"
+        hint = "P phone · B family · T traits · 1-9 choose" if (gs.baby or gs.pets) else "P phone · T traits · 1-9 / E choose · F11 fullscreen"
         if gs.car:
             hint = "C drive · " + hint
         h = F(12, False).render(hint, True, MUTED)
@@ -1592,6 +1645,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 self.baby_menu()
         elif pygame.K_1 <= e.key <= pygame.K_9:
             self.choose(e.key - pygame.K_1)
+        elif e.key == pygame.K_t:
+            if self.popup and self.popup.title == "Your traits":
+                self.popup = None
+            else:
+                self.traits_popup()
         elif e.key == pygame.K_c:
             if self.popup and self.popup.title.startswith("Drive your"):
                 self.popup = None
@@ -2194,7 +2252,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if gs.baby:
             draw_baby(self.screen, gs.baby, (W // 2 + 90, 420), 1.0, self.ticks)
         lines = [
-            f"Days lived: {min(gs.day, GAME_LENGTH_DAYS)}",
+            f"Days lived: {gs.day} (age {gs.age})",
             f"Hookups: {gs.total_hookups}  (with condom: {gs.protected_hookups})",
             f"Infections caught: {gs.infections_caught}   Piercings: {len(gs.piercings)}",
             (f"Baby: {gs.baby.name}" if gs.baby else "No kids (yet)") + (f"   Medals: {len(gs.medals)}" if gs.medals else ""),

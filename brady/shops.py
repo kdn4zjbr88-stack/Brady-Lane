@@ -42,5 +42,8 @@ def gym_workout(gs) -> str | None:
     gs.fitness = min(20, gs.fitness + 2)
     gs.exercise(8, 5)
     gs.say(f"You lift, you sweat, Brick yells encouragement. Fitness {gs.fitness}/20.")
+    from .traits import train
+    train(gs, "power", 2)
+    train(gs, "athletic", 1)
     gs.advance()
     return None

@@ -487,10 +487,12 @@ def new_day(gs) -> None:
         gs.last_partner_chat = gs.day
         gs.adjust(mood=4)
         help_ = ""
-        if gs.baby:
-            gs.baby.fullness = max(gs.baby.fullness, 70)
-            gs.baby.happiness = max(gs.baby.happiness, 70)
-            help_ = f" They also did the night feed with {gs.baby.name}."
+        if gs.baby:                          # they pitch in overnight, but the days are on you
+            gs.baby.fullness = max(gs.baby.fullness, 55)
+            if gs.diapers > 0 and gs.baby.diaper > 40:
+                gs.diapers -= 1
+                gs.baby.diaper = 0.0
+            help_ = f" They also did the night feed and a diaper change with {gs.baby.name}."
         if gs.relationship == "married":
             gs.money += DAILY_SPOUSE_INCOME
             gs.say(f"{who.name} made you breakfast and chipped in ${DAILY_SPOUSE_INCOME} for the household.{help_}")

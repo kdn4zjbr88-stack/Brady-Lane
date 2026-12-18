@@ -714,10 +714,67 @@ def _paint_baby(b: Baby, k, crying, frame):
     return surf
 
 
+def _paint_kid(b: Baby, k, crying, frame):
+    """A toddler (stage 2) or a kid (stage 3): a normal little cartoon person in clothes."""
+    w, h = CANVAS
+    surf = pygame.Surface((round(w * k), round(h * k)), pygame.SRCALPHA)
+    pen = Pen(surf, k)
+    skin = BODY_COLORS[b.skin]
+    hair = HAIR_COLORS[b.hair]
+    shirt = ONESIE_COLORS[b.onesie]
+    kid = b.stage >= 3
+    leg = 46 if kid else 26
+    pants = (70, 80, 120) if kid else shade(shirt, 0.8)
+    body_y, body_h = -(leg + 30), 58 if kid else 46
+    head_y = body_y - body_h / 2 - (34 if kid else 30)
+    for side in (-1, 1):                                    # legs and shoes
+        lift, dx = _leg_pose(frame, side)
+        pen.capsule(pants, side * 11 + dx, -leg / 2 - 4 - lift / 2, 15, leg + 6, steps=6)
+        pen.blob((240, 240, 245) if kid else (230, 120, 140), side * 12 + dx, -6 - lift, 20, 11, steps=5)
+    for side in (-1, 1):                                    # arms
+        pen.capsule(shirt, side * (25 if kid else 22), body_y + 2, 13, body_h * 0.75, steps=6)
+        pen.blob(skin, side * (25 if kid else 22), body_y + body_h * 0.38 + 2, 12, 12, steps=5)
+    pen.blob(shirt, 0, body_y, 48 if kid else 46, body_h, steps=12)
+    if kid:                                                 # a little star on the t-shirt
+        pen.blob((250, 245, 230), 0, body_y - 4, 12, 12, steps=5, light=1.3)
+    else:                                                   # overall straps
+        for side in (-1, 1):
+            pen.rrect(shade(shirt, 0.75), side * 10, body_y - 6, 5, body_h * 0.7, 2)
+    pen.blob(skin, 0, head_y, 60 if kid else 58, 56 if kid else 54)
+    rng = random.Random(hash((b.hair, b.name)))
+    for _ in range(26 if kid else 15):                      # hair
+        a = rng.uniform(math.pi * 1.05, math.pi * 1.95)
+        r = rng.uniform(22, 30)
+        pen.circle(shade(hair, rng.uniform(0.85, 1.2)), math.cos(a) * r, head_y + math.sin(a) * r * 0.9 - 4,
+                   rng.uniform(4, 7))
+    for side in (-1, 1):
+        ex = side * 11
+        pen.ellipse((25, 20, 20), ex, head_y - 1, 8, 10)
+        pen.circle((255, 255, 255), ex - 1.5, head_y - 4, 1.7)
+        pen.alpha_ellipse((245, 110, 130, 70), side * 18, head_y + 9, 10, 6)
+        if crying:
+            pen.blob((120, 190, 245), ex + side * 4, head_y + 11, 5, 8, steps=3)
+    if crying:
+        pen.ellipse((120, 40, 50), 0, head_y + 16, 12, 9)
+    else:
+        pen.ellipse((120, 40, 50), 0, head_y + 13, 14, 6)
+        pen.ellipse(skin, 0, head_y + 10, 16, 5)
+    if b.accessory == "Bow":
+        for side in (-1, 1):
+            pen.blob((240, 110, 160), side * 9 + 16, head_y - 26, 14, 11, steps=5)
+        pen.circle((215, 80, 130), 16, head_y - 26, 3.5)
+    elif b.accessory == "Beanie":
+        pen.blob(shirt, 0, head_y - 22, 64, 30, steps=8)
+        pen.rrect(shade(shirt, 0.85), 0, head_y - 12, 64, 9, 4)
+    return surf
+
+
 def draw_baby(surf, b: Baby, feet, scale=1.0, ticks=0, frame=-1):
-    scale = round(scale, 2)
-    key = ("b", b.skin, b.hair, b.onesie, b.accessory, b.name, b.crying, frame, scale)
-    sprite = _scaled(key, lambda k: _paint_baby(b, k, b.crying, frame), scale)
+    stage = getattr(b, "stage", 0)
+    scale = round(scale * (0.85 if stage == 0 else 1.0), 2)
+    key = ("b", b.skin, b.hair, b.onesie, b.accessory, b.name, b.crying, frame, scale, stage)
+    painter = _paint_kid if stage >= 2 else (lambda bb, k, c, f: _paint_baby(bb, k, c, f))
+    sprite = _scaled(key, lambda k: painter(b, k, b.crying, frame), scale)
     draw_shadow(surf, feet, 60 * scale)
     x, y = feet
     hop = abs(math.sin(ticks / 160)) * 3 * scale if frame >= 0 else 0

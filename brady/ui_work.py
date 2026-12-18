@@ -105,6 +105,10 @@ class WorkMixin:
             self.academy_dept = None
             civic.academy_done(gs, dept, performance)
         elif self.shift_practice:
+            from .traits import train
+            practice = {"range": ("eye", 2), "flight": ("eye", 2), "kitchen": ("speed", 1)}.get(self.scene)
+            if practice:
+                train(gs, *practice)
             gs.adjust(mood=4 + int(performance * 8), energy=-8)
             gs.say(practice_msg.format(pct=int(performance * 100)))
             gs.advance()

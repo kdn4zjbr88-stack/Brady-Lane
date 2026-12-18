@@ -132,6 +132,8 @@ def workout(gs) -> str | None:
     gs.fitness = min(20, gs.fitness + 2)
     gs.exercise(7, 5)
     gs.say(f"You crush a workout. Looking good! (Fitness {gs.fitness}/20 adds to charm)")
+    from .traits import train
+    train(gs, "power", 2)
     gs.advance()
     return None
 
@@ -161,6 +163,9 @@ def swim(gs) -> str | None:
         quality_time(gs)
         extra = f" {who.name} jumps in too. Moonlight swim!"
     gs.say("You swim laps in your own backyard pool. Living the dream." + extra)
+    from .traits import train
+    train(gs, "athletic", 2)
+    train(gs, "speed", 1)
     gs.advance()
     return None
 

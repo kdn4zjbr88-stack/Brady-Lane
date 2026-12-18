@@ -152,6 +152,9 @@ def beer(gs: GameState) -> str | None:
 
 
 def dance(gs: GameState) -> str | None:
+    from .traits import train
+    if gs.energy >= 15:
+        train(gs, "athletic", 1)
     if gs.energy < 15:
         return "Your legs say no."
     gs.adjust(mood=18, energy=-15, hygiene=-12)
@@ -398,16 +401,18 @@ def deliver(gs: GameState) -> None:
     gs.in_labor = False
     gs.labor_days = 0
     gs.craving = None
-    gs.baby = Baby(skin=gs.character.body_color, hair=gs.character.hair_color, other_parent=partner)
+    gs.baby = Baby(skin=gs.character.body_color, hair=gs.character.hair_color, other_parent=partner,
+                   born_day=gs.day, last_checkup=gs.day)
     gs.baby_needs_setup = True
     gs.formula += 2
+    gs.diapers += 6
     gs.adjust(mood=30)
     if gs.is_carrier:
         gs.adjust(health=-10, energy=-30)
-        gs.say(f"It's a baby! You and {partner} are parents now. The clinic sends you home with 2 bottles of formula.")
+        gs.say(f"It's a baby! You and {partner} are parents now. The clinic sends you home with 2 bottles of formula and 6 diapers.")
     else:
         gs.say(f"It's a baby! {partner} hands them to you: \"Here, Dad. You're raising this one too. Feed them, "
-               f"cuddle them, show up.\" The clinic sends you home with the baby and 2 bottles of formula.")
+               f"cuddle them, show up.\" The clinic sends you home with the baby, 2 bottles of formula and 6 diapers.")
 
 
 def deliver_at_clinic(gs: GameState) -> str | None:
@@ -433,31 +438,13 @@ def buy_formula(gs: GameState) -> str | None:
 
 
 def feed_baby(gs: GameState) -> str | None:
-    b = gs.baby
-    if not b:
-        return "You don't have a baby."
-    if b.in_crib:
-        return f"{b.name} is in the crib at home."
-    if gs.formula <= 0:
-        return "Out of formula! The Pharmacy sells it."
-    gs.formula -= 1
-    b.fullness = 100
-    b.crying = b.happiness < 25
-    gs.say(f"{b.name} gulps down a bottle and burps like a trucker.")
-    return None
+    from .baby import feed
+    return feed(gs)
 
 
 def cuddle_baby(gs: GameState) -> str | None:
-    b = gs.baby
-    if not b:
-        return "You don't have a baby."
-    if b.in_crib:
-        return f"{b.name} is in the crib at home."
-    b.happiness = 100
-    b.crying = b.fullness < 25
-    gs.adjust(mood=8)
-    gs.say(f"You cuddle {b.name}. Tiny giggles. Your heart melts.")
-    return None
+    from .baby import play
+    return play(gs)
 
 
 def crib_baby(gs: GameState) -> str | None:

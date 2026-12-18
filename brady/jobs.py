@@ -76,6 +76,14 @@ JOBS = {
     "salesman": Job("salesman", "Car salesperson", "dealer", 60, (0, 1), 40,
                     {"energy": -12, "mood": -1}, "Big commission when you close a sale", minigame="pitch"),
 }
+# what each job slowly makes you better at
+JOB_TRAINS = {
+    "soldier": {"power": 1, "eye": 1}, "delta": {"power": 1, "eye": 1, "speed": 1}, "seal": {"power": 1, "athletic": 1},
+    "pilot": {"eye": 1}, "navy_pilot": {"eye": 1}, "police": {"speed": 1, "athletic": 1}, "firefighter": {"power": 2},
+    "trainer": {"athletic": 1, "power": 1}, "nurse": {"smarts": 1}, "manager": {"smarts": 1}, "broker": {"smarts": 1},
+    "dealer": {"smarts": 1}, "apprentice": {"eye": 1}, "barber": {"eye": 1}, "fisherman": {"eye": 1},
+    "cook": {"speed": 1}, "concessions": {"eye": 1}, "sailor": {"power": 1}, "salesman": {"looks": 1},
+}
 RAISE_EVERY = 6
 RAISE = 10
 # pensions: stick with one employer long enough and you earn a pension for life
@@ -276,6 +284,9 @@ def work(gs, performance: float | None = None) -> str | None:
         extra += f" Your pension at {employer_name(emp)} is now VESTED (${pension_for(gs, emp)}/week once you leave)!"
     from .civic import after_shift
     after_shift(gs, performance)
+    from .traits import train
+    for t, xp in JOB_TRAINS.get(job.key, {}).items():
+        train(gs, t, xp)
     from .military import MILITARY_JOBS
     if job.key in MILITARY_JOBS:
         from .military import add_service

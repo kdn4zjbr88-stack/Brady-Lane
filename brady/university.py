@@ -58,8 +58,12 @@ def attend(gs, aced: bool) -> str | None:
     err = can_attend(gs)
     if err:
         return err
+    from .traits import get, train
     gain = 2 if aced else 1
+    if get(gs, "smarts") >= 8 and not aced and gs.rng.random() < 0.4:
+        gain = 2                                   # quick learners pick it up faster
     gs.credits += gain
+    train(gs, "smarts", 3 if aced else 2)
     gs.adjust(energy=-15, mood=4 if aced else -2)
     gs.say("You aced the pop quiz! Double credit." if aced else "You sit through the lecture. One credit closer.")
     if gs.credits >= CREDITS_TO_GRADUATE:

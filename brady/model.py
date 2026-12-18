@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 TOWN_NAME = "Genitopia"
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 TIME_SLOTS = ["Morning", "Afternoon", "Evening", "Night"]
-GAME_LENGTH_DAYS = 100
+START_AGE = 21
+DAYS_PER_YEAR = 12            # one game day is one month of life
 PREGNANCY_SHOWS_AFTER = 4     # days until symptoms show up
 LABOR_AFTER = 12              # days from conception to labor (game time is compressed)
 SWIPES_PER_DAY = 12
@@ -143,6 +144,18 @@ class Baby:
     crying: bool = False
     other_parent: str = ""
     hungry_ticks: int = 0
+    diaper: float = 0           # 0 clean .. 100 very dirty
+    diaper_ticks: int = 0
+    health: float = 100
+    sick: bool = False
+    sick_days: int = 0
+    born_day: int = 0
+    last_checkup: int = 0
+    stage: int = 0              # baby.STAGES: newborn, baby, toddler, kid
+    potty: int = 0              # potty training sessions done
+    milestones: list = field(default_factory=list)
+    sitter_day: int = 0
+    party_year: int = 0
 
 
 @dataclass
@@ -162,6 +175,8 @@ class GameState:
     money: int = 150
     condoms: int = 1
     formula: int = 0
+    diapers: int = 0
+    baby_food: int = 0
 
     infection: str | None = None
     conception: Conception | None = None   # hidden until symptoms or a test
@@ -260,6 +275,7 @@ class GameState:
     fish_caught: int = 0
     # pensions: shifts worked at each employer over the whole game
     traits: dict = field(default_factory=dict)  # innate traits 1-10, see traits.py
+    trait_xp: dict = field(default_factory=dict)  # practice banked toward the next level of each trait
     drunk: float = 0                            # 0-110, see booze.py
     hangover: bool = False
     blackout: bool = False
@@ -319,6 +335,10 @@ class GameState:
     @property
     def weekday(self) -> str:
         return WEEKDAYS[(self.day - 1) % 7]
+
+    @property
+    def age(self) -> int:
+        return START_AGE + (self.day - 1) // DAYS_PER_YEAR
 
     @property
     def time_name(self) -> str:
@@ -449,7 +469,8 @@ class GameState:
         if self.car and insurance_lapsed(self):
             out.append("Car insurance lapsed: can't drive")
         if self.baby and self.baby.crying:
-            out.append(f"{self.baby.name} is crying!")
+            from .baby import needs
+            out.append(f"{self.baby.name}: " + (", ".join(needs(self)) or "crying"))
         return out
 
     # ---- time ----------------------------------------------------------
@@ -531,36 +552,8 @@ class GameState:
         self._check_end()
 
     def _tick_baby(self) -> None:
-        b = self.baby
-        if not b:
-            return
-        b.fullness = clamp(b.fullness - 7)
-        crib_loss = 2 if "nursery" in self.upgrades else 6
-        b.happiness = clamp(b.happiness - (2 if not b.in_crib else crib_loss))
-        was_crying = b.crying
-        b.crying = b.fullness < 25 or b.happiness < 25
-        b.hungry_ticks = b.hungry_ticks + 1 if b.fullness <= 0 else 0
-        if b.hungry_ticks >= 4:                  # a whole day without food
-            b.hungry_ticks = 0
-            self.family_warnings += 1
-            other = b.other_parent or "the other parent"
-            if self.family_warnings == 1:
-                self.say(f"Genitopia Family Services knocks: \"{b.name} hasn't been fed all day. This is your one "
-                         f"warning. Raising a baby is your job too.\"")
-                self.adjust(mood=-15)
-            else:
-                self.say(f"Family Services takes {b.name} to live with {other}. You'll be paying child support "
-                         "every week. Ouch.")
-                from .bills import Bill
-                self.bills.append(Bill("support", "Child support", 60, self.day + 7))
-                self.baby = None
-                self.adjust(mood=-30)
-                return
-        if b.crying:
-            self.adjust(mood=-4)
-            if not was_crying:
-                need = "hungry" if b.fullness < 25 else "lonely"
-                self.say(f"{b.name} is wailing. Sounds {need}.")
+        from .baby import tick
+        tick(self)
 
     def _new_day(self) -> None:
         self.day += 1
@@ -589,13 +582,14 @@ class GameState:
         exterior_day(self)
         from .body import new_day as body_new_day
         body_new_day(self)
+        from .baby import new_day as baby_new_day
+        baby_new_day(self)
         from .booze import new_day as booze_new_day
         booze_new_day(self)
         self._pregnancy_day()
         self._check_end()
-        if not self.game_over and self.day > GAME_LENGTH_DAYS:
-            self.game_over = True
-            self.end_reason = f"You survived {GAME_LENGTH_DAYS} days in {TOWN_NAME}!"
+        if self.day % 12 == 1 and self.day > 1:
+            self.say(f"Happy birthday to you! You're {self.age} now.")
 
     def _pregnancy_day(self) -> None:
         c = self.conception
@@ -673,8 +667,8 @@ class GameState:
 
     # ---- scoring -------------------------------------------------------
     def score(self) -> int:
-        days = min(self.day, GAME_LENGTH_DAYS)
-        baby = (self.baby.happiness + self.baby.fullness) / 2 if self.baby else 0
+        days = self.day
+        baby = (self.baby.happiness + self.baby.fullness + self.baby.health) / 3 if self.baby else 0
         return int(days * 10 + self.mood + self.health + self.money / 5 + self.charm + baby
                    + len(self.upgrades) * 20 + self.team_wins * 10 + len(self.pets) * 15
                    + {"": 0, "dating": 40, "engaged": 80, "married": 150}[self.relationship]

@@ -67,11 +67,14 @@ JOBS = {
     "seal": Job("seal", "Navy SEAL", "navy", 200, (0, 1), 0,
                 {"energy": -22, "hygiene": -12, "mood": 6}, "Ship-boarding drills at sea", minigame="mission:vbss"),
     "police": Job("police", "Police officer", "police", 85, (0, 1, 2), 0,
-                  {"energy": -16, "hygiene": -8, "mood": 3}, "A different duty every day · public pension",
-                  minigame="daily:police"),
+                  {"energy": -16, "hygiene": -8, "mood": 3}, "Patrol town in a squad car · public pension",
+                  minigame="patrol:police"),
+    "swat": Job("swat", "SWAT officer", "police", 150, (0, 1, 2), 0,
+                {"energy": -22, "hygiene": -16, "mood": 6}, "Hostage rescues and high-risk raids",
+                minigame="daily:swat"),
     "firefighter": Job("firefighter", "Firefighter", "fire", 85, (0, 1, 2), 0,
-                       {"energy": -20, "hygiene": -18, "mood": 5}, "A different call every day · public pension",
-                       minigame="daily:fire"),
+                       {"energy": -20, "hygiene": -18, "mood": 5}, "Answer real calls in the fire engine · pension",
+                       minigame="patrol:fire"),
     "cashier": Job("cashier", "Grocery cashier", "grocery", 45, (0, 1, 2), 0,
                    {"energy": -12, "mood": -2}, "Take home a free meal kit", minigame="scan"),
     "salesman": Job("salesman", "Car salesperson", "dealer", 60, (0, 1), 40,
@@ -80,7 +83,7 @@ JOBS = {
 # what each job slowly makes you better at
 JOB_TRAINS = {
     "soldier": {"power": 1, "eye": 1}, "delta": {"power": 1, "eye": 1, "speed": 1}, "seal": {"power": 1, "athletic": 1},
-    "pilot": {"eye": 1}, "navy_pilot": {"eye": 1}, "police": {"speed": 1, "athletic": 1}, "firefighter": {"power": 2},
+    "pilot": {"eye": 1}, "navy_pilot": {"eye": 1}, "police": {"speed": 1, "athletic": 1}, "swat": {"power": 1, "eye": 1, "athletic": 1}, "firefighter": {"power": 2},
     "trainer": {"athletic": 1, "power": 1}, "nurse": {"smarts": 1}, "manager": {"smarts": 1}, "broker": {"smarts": 1},
     "dealer": {"smarts": 1}, "apprentice": {"eye": 1}, "barber": {"eye": 1}, "fisherman": {"eye": 1},
     "cook": {"speed": 1}, "concessions": {"eye": 1}, "sailor": {"power": 1}, "salesman": {"looks": 1},
@@ -177,6 +180,8 @@ def apply(gs, key: str) -> str | None:
         return "You already work here."
     from .military import SPECIAL, SPECIAL_NAME, join_special, special_missing
     from .civic import DEPTS, JOB_DEPT, graduated
+    if key == "swat":
+        return "SWAT is by selection only. Ask at the front desk."
     if key in JOB_DEPT and not graduated(gs, JOB_DEPT[key]):
         d = DEPTS[JOB_DEPT[key]]
         return (f"You have to pass the {d['academy']} first "

@@ -23,6 +23,7 @@ from .ui_football import FootballMixin
 from .ui_life import LifeMixin
 from .ui_missions import MissionsMixin
 from .ui_jobs import JobGamesMixin
+from .ui_drive import DriveMixin
 from .world import BUILDING_BY_KEY, BUILDINGS, FOUNTAIN, ROOMS, TOWN_SIZE, Hotspot, town_solids
 
 W, H = 1280, 720          # 16:9 widescreen (matches the browser canvas, scales to fullscreen)
@@ -147,7 +148,7 @@ def panel(surf, rect, alpha=215, radius=16):
     scenery.alpha_rect(surf, (22, 18, 30, alpha), rect, radius)
 
 
-class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMixin, JobGamesMixin):
+class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMixin, JobGamesMixin, DriveMixin):
     PHONE = pygame.Rect(W - 400, 80, 360, 600)
 
     def __init__(self, seed=None):
@@ -256,6 +257,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         self.bb = Walker(self.me.x - 40, self.me.y)
         self.pw = [Walker(self.me.x + 40, self.me.y), Walker(self.me.x + 80, self.me.y)]
         self.goers: list[ClubGoer] = []
+        self.drive = None
+        self.patrol = None
         self.popup: Popup | None = None
         self.phone_open = False
         self.phone_tab = "swipe"
@@ -430,6 +433,11 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         return pygame.Rect(self.me.x - 16, self.me.y - 10, 32, 20)
 
     def move(self, dt):
+        if self.drive:
+            if self.room != "town":
+                self.drive = None
+            else:
+                return self.update_drive(dt)
         keys = pygame.key.get_pressed()
         dx = (keys[pygame.K_d] or keys[pygame.K_RIGHT]) - (keys[pygame.K_a] or keys[pygame.K_LEFT])
         dy = (keys[pygame.K_s] or keys[pygame.K_DOWN]) - (keys[pygame.K_w] or keys[pygame.K_UP])
@@ -638,6 +646,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if err:
             return self.show_toast(err)
         game = jobs.JOBS[gs.job].minigame
+        if game.startswith("patrol:"):
+            return self.start_patrol(game[7:])
         if game.startswith("daily:"):
             from . import civic
             game = civic.duty_today(gs, game[6:])
@@ -1370,7 +1380,12 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                          text="One session a day. Athletic (and, for the PD, fast / for the FD, strong) cadets "
                               "get a little extra credit.")
         opts = self.job_options(dept)
-        info = [f"Today's duty: {today}"]
+        if dept == "police" and gs.job in ("police", "swat"):
+            err = civic.swat_can_try(gs)
+            if gs.job != "swat":
+                opts.insert(0, Option("Try out for SWAT", "Shoot/no-shoot selection course" if not err else err,
+                                      self.start_swat_selection if not err else None))
+        info = [f"Today's duty: {today}" if dept != "police" or gs.job != "police" else "Patrol: drive the squad car to calls"]
         if civic.dept_of(gs) == dept:
             nxt = civic.next_rank(gs)
             info.append(f"Rank: {civic.rank_title(gs)} ({gs.civic_points.get(dept, 0)} pts"
@@ -1380,6 +1395,12 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             info.append(f"{d['academy']}: {gs.academy.get(dept, 0)}/{civic.ACADEMY_SESSIONS} sessions passed "
                         "(training mat)")
         return Popup(d["name"], opts + self.chat_option(spot), text="  ·  ".join(info))
+
+    def start_swat_selection(self):
+        self.popup = None
+        self.start_mission("cqb", practice=True)
+        self.m["selection"] = "swat"
+        self.gs.mission_name_cache = "SWAT selection course"
 
     def start_academy(self, dept):
         from . import civic
@@ -1504,6 +1525,8 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
     def active_popup(self) -> Popup | None:
         if self.popup:
             return self.popup
+        if self.drive:                                   # no shop menus while you're behind the wheel
+            return None
         spot = self.current_spot()
         return self.options_for(spot) if spot else None
 
@@ -1558,11 +1581,16 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
                 drawables.append((y, lambda: draw_character(s, look, (x - ox, y - oy), scale, ticks=self.ticks,
                                                             frame=frame, **kw)))
 
-        person(gs.character, self.me.x, self.me.y, self.me.frame, mood=gs.mood, energy=gs.energy,
-               hygiene=gs.hygiene, infected=gs.infection is not None, piercings=gs.piercings, belly=gs.belly_stage,
-               fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
-               rank=military.insignia(gs), tattoos=gs.tattoos, pubes=body.look(gs))
-        if not gs.baby_needs_setup:
+        if self.drive:
+            self.draw_vehicle(drawables, ox, oy)
+        else:
+            person(gs.character, self.me.x, self.me.y, self.me.frame, mood=gs.mood, energy=gs.energy,
+                   hygiene=gs.hygiene, infected=gs.infection is not None, piercings=gs.piercings, belly=gs.belly_stage,
+                   fat=gs.fat_level, muscle=gs.muscle_level, uniform=self.uniform(), medals=gs.medals,
+                   rank=military.insignia(gs), tattoos=gs.tattoos, pubes=body.look(gs))
+        if self.room == "town":
+            self.draw_patrol_world(drawables, ox, oy)
+        if not gs.baby_needs_setup and not self.drive:
             out = [k for k in gs.kids if not k.in_crib]
             for i, kid in enumerate(out):
                 w = self.kid_walker(i)
@@ -1610,7 +1638,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         if self.room == "petshop":                      # pets on display in their cages
             for kind, (x, y) in zip(("testicles", "ovaries", "sperm"), ((135, 380), (400, 392), (665, 380))):
                 drawables.append((y, lambda k=kind, x=x, y=y: draw_pet(s, k, (x - ox, y - oy), 0.62, self.ticks)))
-        for i, p in enumerate(gs.pets):
+        for i, p in enumerate(gs.pets if not self.drive else []):
             w = self.pw[i]
             drawables.append((w.y, lambda p=p, w=w: draw_pet(s, p.kind, (w.x - ox, w.y - oy), 0.62, self.ticks, w.moving)))
         for n in npcs.npcs_in(self.room, gs):
@@ -1652,6 +1680,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         elif self.room == "club":
             scenery.club_lights(s, cam, self.ticks)
         self.draw_hud()
+        self.draw_drive_overlay()
         self.draw_minimap()
         self.draw_diary()
         if self.phone_open:
@@ -1763,6 +1792,13 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
         from .world import BUS_STOPS
         for x, y, _ in BUS_STOPS:
             pygame.draw.rect(self.screen, (60, 150, 220), (mm.x + x * k - 2, mm.y + y * k - 2, 5, 5))
+        if self.gs.car and not self.drive:
+            cx, cy = self.car_spot()
+            if (self.ticks // 400) % 2:
+                pygame.draw.rect(self.screen, (120, 230, 255), (mm.x + cx * k - 3, mm.y + cy * k - 3, 7, 7))
+        call = self.patrol and self.patrol["call"]
+        if call:
+            pygame.draw.circle(self.screen, (255, 80, 60), (mm.x + call["pos"][0] * k, mm.y + call["pos"][1] * k), 5)
         bx, by, _ = self.bus_position()
         pygame.draw.rect(self.screen, (250, 210, 70), (mm.x + bx * k - 3, mm.y + by * k - 2, 7, 5))
         pygame.draw.circle(self.screen, (255, 255, 255), (mm.x + self.me.x * k, mm.y + self.me.y * k), 5)
@@ -1801,10 +1837,7 @@ class App(GamesMixin, WorkMixin, WarMixin, FootballMixin, LifeMixin, MissionsMix
             else:
                 self.traits_popup()
         elif e.key == pygame.K_c:
-            if self.popup and self.popup.title.startswith("Drive your"):
-                self.popup = None
-            else:
-                self.drive_menu()
+            self.toggle_car()
         elif e.key in (pygame.K_e, pygame.K_RETURN, pygame.K_SPACE):
             popup = self.active_popup()
             if popup:

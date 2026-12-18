@@ -1281,6 +1281,8 @@ def ship_top(s, kind, center):
 def car_top(s, key, center, angle=0):
     """A parked/driving car from above. angle 0 = pointing right, 90 = up."""
     from .transport import CARS
+    if key in ("cruiser", "engine"):
+        return _service_top(s, key, center, angle)
     col = CARS[key].color if key in CARS else key
     cache_key = ("cartop", key)
     spr = _cache.get(cache_key)
@@ -1304,6 +1306,36 @@ def car_top(s, key, center, angle=0):
         pygame.draw.circle(spr, (255, 245, 200), (body.right - 4, body.y + 8), 4)
         pygame.draw.circle(spr, (255, 245, 200), (body.right - 4, body.bottom - 8), 4)
         _cache[cache_key] = spr
+    img = pygame.transform.rotate(spr, angle) if angle else spr
+    s.blit(img, img.get_rect(center=center))
+
+
+def _service_top(s, key, center, angle):
+    """Police cruiser (black & white with a light bar) or fire engine (long, red, ladder on top), from above."""
+    spr = _cache.get(("svc", key))
+    if spr is None:
+        long_, wide = (100, 42) if key == "cruiser" else (170, 54)
+        spr = pygame.Surface((long_ + 12, wide + 16), pygame.SRCALPHA)
+        body = pygame.Rect(6, 8, long_, wide)
+        alpha_rect(spr, (0, 0, 0, 60), body.move(3, 5), 12)
+        if key == "cruiser":
+            grad(spr, body, (45, 45, 52), (20, 20, 24), 14)
+            grad(spr, (body.x + 24, body.y, 46, wide), (245, 245, 245), (205, 205, 210))
+            grad(spr, (body.x + 34, body.y + 7, 32, wide - 14), (120, 170, 210), (70, 110, 150), 6)
+            pygame.draw.rect(spr, (240, 60, 60), (body.x + 46, body.y + 6, 8, wide // 2 - 6), border_radius=2)
+            pygame.draw.rect(spr, (70, 120, 255), (body.x + 46, body.centery, 8, wide // 2 - 6), border_radius=2)
+        else:
+            grad(spr, body, (225, 55, 45), (160, 30, 25), 10)
+            grad(spr, (body.right - 40, body.y + 4, 34, wide - 8), (240, 70, 60), (190, 40, 32), 8)
+            pygame.draw.rect(spr, (150, 200, 230), (body.right - 18, body.y + 8, 10, wide - 16), border_radius=3)
+            for y in (body.y + 14, body.bottom - 18):
+                pygame.draw.line(spr, (215, 215, 220), (body.x + 10, y), (body.right - 50, y), 4)
+            for x in range(body.x + 16, body.right - 50, 14):
+                pygame.draw.line(spr, (215, 215, 220), (x, body.y + 14), (x, body.bottom - 18), 2)
+        for wy in (body.y - 2, body.bottom - 5):
+            for wx in (body.x + 12, body.right - 28):
+                pygame.draw.rect(spr, (25, 25, 28), (wx, wy, 16, 7), border_radius=3)
+        _cache[("svc", key)] = spr
     img = pygame.transform.rotate(spr, angle) if angle else spr
     s.blit(img, img.get_rect(center=center))
 

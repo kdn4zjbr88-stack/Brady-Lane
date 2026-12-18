@@ -67,26 +67,6 @@ class LifeMixin:
         x, y, name = BUS_STOPS[j]
         self.start_ride("bus", (x, y + 20), name)
 
-    def drive_menu(self):
-        U = _ui()
-        gs = self.gs
-        if self.room != "town":
-            return self.show_toast("Head outside to your car first.")
-        err = transport.can_drive(gs)
-        if err:
-            return self.show_toast(err)
-        car = transport.CARS[gs.car]
-        dests = [b for b in BUILDINGS if b.key != "apartments" or (gs.date and gs.date_place == "apartments")]
-        dests.sort(key=lambda b: (b.key != "home", b.name))
-        opts = [U.Option(b.name, f"${transport.GAS} gas", lambda b=b: self.drive_to(b)) for b in dests]
-        self.paged(f"Drive your {car.name}", opts, text="Where to? (Walk away to cancel.)")
-
-    def drive_to(self, b):
-        err = transport.drive(self.gs, b.name)
-        if err:
-            return self.show_toast(err)
-        self.start_ride("car", b.outside_spot, b.name)
-
     def start_ride(self, kind, pos, label):
         self.popup = None
         self.ride = {"kind": kind, "car": self.gs.car if kind == "car" else "bus", "t0": pygame.time.get_ticks(),
@@ -544,9 +524,7 @@ class LifeMixin:
         x, y, ang = self.bus_position()
         if view.collidepoint(x, y):
             drawables.append((y + 30, lambda: scenery.bus_top(s, (x - ox, y - oy), ang)))
-        if self.gs.car:
-            if "garage" in self.gs.upgrades:                    # in front of your garage
-                hx, hy, ang = 631, 676, -90
-            else:                                               # parked in your driveway
-                hx, hy, ang = 620, 660, 0
+        if self.gs.car and not (self.drive and self.drive["vehicle"] == self.gs.car):
+            hx, hy = self.car_spot()
+            ang = -math.degrees(getattr(self, "last_heading", 0.0)) if self.gs.car_pos else 0
             drawables.append((hy + 20, lambda: scenery.car_top(s, self.gs.car, (hx - ox, hy - oy), ang)))

@@ -55,6 +55,14 @@ Owner plays on a Mac via the browser link; keep everything playable there.
   down + closing, 52 weekly mortgage payments incl. interest, property tax/HOA bills) or rent (deposit + weekly);
   gs.home_lot makes that house's door lead to the "home" room (old downtown home closed). Sell/end lease moves you
   back downtown; foreclosure after 5 days overdue, eviction from Bushes rent after 4.
+- Driving (`ui_drive.py` DriveMixin): C at your parked car (gs.car_pos, default transport.HOME_PARKING) gets in;
+  W/S gas/brake, A/D steer, faster on roads, solids block; C parks where you are. Bus still teleports.
+  DUI: drunk >= transport.DUI_LEVEL when you start -> dui_chance of being pulled over mid-drive ->
+  transport.dui_arrest (night in jail, fine x priors, license suspended, insurance +50%, cops fired).
+- Police & fire shifts are patrols ("patrol:police"/"patrol:fire"): drive the cruiser/engine to PATROL_CALLS real
+  calls at town buildings (civic.POLICE_CALLS/FIRE_CALLS): stop out front and pick the right response, or hold
+  SPACE to spray burning buildings; perf = calls handled well. SWAT (job "swat", shares PD rank/pension):
+  40 police shifts + Sergeant + athletic+power >= 11, then a CQB selection course (65%); shifts = SWAT_DUTIES.
 - Academies are graded on a curve (ui_jobs ACADEMY_CURVE, PASS_MARK 0.45); lineup suspects all wear different items.
 - Trait training: `traits.train(gs, key, xp)` (gs.trait_xp, xp_needed grows per level, max 10); SESSIONS
   (tutor/library at university, lift/cardio/sprints at gym, facial at boutique, darts at bar) plus practice in
@@ -75,7 +83,7 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `cycle.py` menstrual cycle · `bills.py` weekly bills · `pets.py` · `shops.py` (boutique accessories, gym)
 - `baseball.py` Ballers + watchable GameSim · `football.py` college/pro teams, sim, kicking · `casino.py` slots,
   blackjack, roulette, sportsbook · `stocks.py` market · `events.py` random town events · `upgrades.py` house upgrades
-- `transport.py` city bus (9 stops, $2) + cars (financed: 10% down, 12 weekly loan payments + weekly insurance as
+- `transport.py` city bus (9 stops, $2) + cars you actually drive (financed: 10% down, 12 weekly loan payments + weekly insurance as
   bills; repo after 3 days overdue, insurance lapse blocks driving). `food.py` groceries/pantry, home cooking, fishing
   (rod/bait, cooler of fish that spoil after 3 days, sell at the market's fish counter).
 - `world.py` town layout (3500x4100; south waterfront with bay, pier, bait shack, grocery, car dealer, Port Genitopia), buildings, interiors (furniture kinds, hotspots, upgrade-gated items).
@@ -84,7 +92,7 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 - `ui.py` App (scenes, HUD, hotspot pop-ups via `options_for`, phone apps: Spark/Matches/Texts/Stocks/Bills/Cycle).
   Mixins: `ui_games.py` (watch baseball, casino), `ui_work.py` (kitchen/range/flight), `ui_war.py`
   (deploy/combat/dogfight + navy carrier/submarine/naval battles & Port Genitopia pop-ups), `ui_football.py`
-  (watch/kick), `ui_life.py` (bus stops, C = drive menu, ride cutscene, grocery/dealer/kitchen pop-ups, fishing),
+  (watch/kick), `ui_life.py` (bus stops, bus ride cutscene, grocery/dealer/kitchen pop-ups, fishing),
   `ui_missions.py` (convoy, rescue, bombing/seastrike, landing, stealth, subhunt, antiair, shore missions, plus
   special forces: hvt/beachraid night raids, cqb/vbss shoot/no-shoot room & ship clearing, halo jumps, limpet mines).
   `ui_jobs.py` a ~40s mini-game for every other job (scenes "job_<game>", see GAMES); every job has `minigame`
@@ -127,6 +135,8 @@ Owner plays on a Mac via the browser link; keep everything playable there.
 19. Police academy made passable, kids become teens then adults (penis/vagina) at 18 with their own homes, partners and
     grandkids to visit, and The Bushes neighborhood with real-house mortgages / rent.
 20. Raise multiple kids at once; fisherman shifts are a trawler net-fishing trip out at sea.
+21. Police/fire patrol real calls around town in the cruiser/fire engine, SWAT by selection for veteran cops, real
+    car driving, and DUI stops with jail and consequences.
 
 ## Open notes
 - The mother (NPC partner) can still choose to end a pregnancy ~35% of the time; owner was offered removal.

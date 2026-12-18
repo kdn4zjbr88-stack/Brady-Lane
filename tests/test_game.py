@@ -1413,3 +1413,31 @@ def test_raising_several_kids_at_once():
     gs.rng.random = lambda: 0.0
     actions.hook_up(gs, partner(), "inside")
     assert gs.conception is None                              # a full house
+
+
+def test_dui_consequences_and_swat_requirements():
+    from brady import civic, jobs, transport
+    gs = new_game(50)
+    gs.money = 20000
+    transport.buy_car(gs, "sedan", cash=True)
+    ins = next(b for b in gs.bills if b.key == "insurance")
+    base, day = ins.base, gs.day
+    gs.drunk = 20
+    assert transport.dui_chance(gs) == 0
+    gs.drunk = 60
+    assert transport.dui_chance(gs) > 0
+    gs.job = "police"
+    transport.dui_arrest(gs)
+    assert gs.day == day + 1 and gs.job is None                # night in jail, fired from the force
+    assert ins.base > base and gs.license_until > gs.day and gs.money < 20000
+    assert jobs.apply(gs, "swat")
+    gs.job = "police"
+    assert civic.swat_missing(gs)
+    gs.tenure["police"], gs.civic_rank["police"] = 40, 3
+    gs.traits["athletic"] = gs.traits["power"] = 6
+    assert not civic.swat_missing(gs) and civic.swat_can_try(gs) is None
+    civic.swat_selection_result(gs, 0.4)
+    assert gs.job == "police" and civic.swat_can_try(gs)        # failed: wait a few days
+    gs.swat_try_day -= 5
+    civic.swat_selection_result(gs, 0.9)
+    assert gs.job == "swat" and jobs.employer("swat") == "police"

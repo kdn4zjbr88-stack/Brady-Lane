@@ -293,6 +293,10 @@ class GameState:
     home_lot: str = ""                          # your house in The Bushes ("" = the downtown place)
     home_mode: str = ""                         # "own" or "rent"
     grown: list = field(default_factory=list)   # family.GrownKid: your kids after they turn 18
+    car_pos: tuple | None = None                # where you parked your car in town (None = at home)
+    license_until: int = 0                      # license suspended until this day
+    dui_count: int = 0
+    swat_try_day: int = -99
     on_deployment: bool = False
     career_scores: list = field(default_factory=list)     # every real mission's score, for special forces
     branch_deployments: dict = field(default_factory=dict)  # "army"/"navy" -> deployments completed

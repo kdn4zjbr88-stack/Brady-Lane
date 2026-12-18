@@ -615,13 +615,18 @@ def test_bus_ride_and_driving():
     assert gs.car == "pickup"
     stand_on(app, "exit")
     app.choose(0)
-    app.drive_menu()
-    assert app.popup and app.popup.title.startswith("Drive")
-    app.choose(0)                    # home is listed first
-    assert app.scene == "ride"
-    app.finish_ride()
-    stand_on(app, "door:home")
-    assert app.current_spot().key == "door:home"
+    from brady import transport
+    app.warp("town", transport.HOME_PARKING)
+    app.toggle_car()                     # get in
+    assert app.drive and app.drive["vehicle"] == "pickup"
+    start = (app.me.x, app.me.y)
+    app.drive["angle"], app.drive["speed"] = 0.0, 300.0
+    for _ in range(20):
+        app.update_drive(1 / 60)
+    assert app.me.x > start[0]           # rolling east along the street
+    app.frame([])
+    app.toggle_car()                     # park
+    assert not app.drive and gs.car_pos and abs(gs.car_pos[0] - app.me.x) < 120
 
 
 def test_fishing_minigame_and_cooking_the_catch():
@@ -758,6 +763,13 @@ def test_every_job_shift_is_a_mini_game():
         gs = app.gs
         gs.job, gs.slot, gs.energy = key, job.slots[0], 100
         app.begin_shift()
+        if app.patrol:                                   # police & fire: calls out in town
+            for _ in range(5):
+                app.frame([])
+            for _ in range(4):
+                app.resolve_call(True, "handled")
+            assert app.scene == "world" and gs.shifts == 1 and not app.drive, key
+            continue
         assert app.scene != "world", key
         for _ in range(5):
             app.frame([])
@@ -900,3 +912,54 @@ def test_several_kids_follow_you_and_the_family_menu_lets_you_pick():
     app.choose(0)
     assert gs.kids[0].in_crib and not gs.kids[1].in_crib
     app.frame([])
+
+
+def test_police_patrol_calls_and_swat_selection():
+    from brady import civic
+    app = new_app()
+    gs = app.gs
+    gs.academy["police"], gs.job, gs.slot, gs.energy = 3, "police", 0, 100
+    app.begin_shift()
+    assert app.drive["vehicle"] == "cruiser" and app.patrol["call"]
+    call = app.patrol["call"]
+    app.me.x, app.me.y = call["pos"]
+    app.drive["speed"] = 0
+    app.update_patrol(1 / 60)
+    if call["spray"]:
+        app.resolve_call(True, "x")
+    else:
+        assert app.popup and len(app.popup.options) == 3
+        app.answer_call(call["correct"])
+    assert app.patrol["good"] == 1
+    app.frame([])
+    for _ in range(3):
+        app.resolve_call(False, "x")
+    assert not app.patrol and gs.shifts == 1
+    gs.tenure["police"], gs.civic_rank["police"] = 50, 3
+    gs.traits["athletic"] = gs.traits["power"] = 7
+    app.warp("police")
+    stand_on(app, "pd_desk")
+    assert app.active_popup().options[0].label == "Try out for SWAT"
+    app.choose(0)
+    assert app.scene == "cqb" and app.m["selection"] == "swat"
+    app.m["kills"] = 99
+    app.m["t0"] -= 100000
+    app.frame([])
+    assert gs.job == "swat" and civic.rank_index(gs) == 3
+
+
+def test_drunk_driving_gets_you_arrested():
+    from brady import transport
+    app = new_app()
+    gs = app.gs
+    gs.money = 20000
+    transport.buy_car(gs, "sedan", cash=True)
+    gs.drunk = 80
+    gs.rng.random = lambda: 0.0
+    app.warp("town", transport.HOME_PARKING)
+    app.toggle_car()
+    assert app.drive["dui_at"]
+    app.drive["dui_at"] = 1
+    app.update_drive(1 / 60)
+    assert not app.drive and app.room == "police" and gs.dui_count == 1
+    assert transport.can_drive(gs) and "suspended" in transport.can_drive(gs)

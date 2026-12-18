@@ -25,7 +25,47 @@ DEPTS = {
         "duties": ["hose", "ladder", "cpr", "inspect", "hydrant"],
     },
 }
-JOB_DEPT = {"police": "police", "firefighter": "fire"}
+JOB_DEPT = {"police": "police", "firefighter": "fire", "swat": "police"}
+SWAT_DUTIES = ["mission:cqb", "mission:hvt"]          # hostage rescues and high-risk warrant raids
+SWAT_TENURE = 40          # police shifts served
+SWAT_RANK = 3             # Sergeant or above
+SWAT_FITNESS = 11         # athleticism + strength
+SWAT_PASS = 0.65          # score needed in the shoot/no-shoot selection course
+SWAT_RETRY_DAYS = 3
+
+# calls on patrol: (what happened, where it can happen, how to respond (first one is right), what happens next)
+POLICE_CALLS = [
+    ("Noise complaint", ["club", "apartments", "bushes"],
+     ["Ask them to turn it down", "Arrest everyone at the party", "Call in SWAT"], "The music goes down. Everyone's happy."),
+    ("Shoplifter in custody", ["grocery", "pharmacy", "boutique", "hardware"],
+     ["Read them their rights and book them", "Let them keep it", "Tase the store manager"], "Booked and processed."),
+    ("Bar fight", ["club", "casino"],
+     ["Separate them and arrest the one who started it", "Bet on the big guy", "Join in"], "Fight broken up. One arrest."),
+    ("Suspicious person", ["university", "chapel", "bowl", "exchange"],
+     ["Talk to them calmly", "Tackle them immediately", "Ignore it"], "It's just Professor Fallopia looking for her keys."),
+    ("Drunk driver reported", ["casino", "club", "ballpark"],
+     ["Breathalyzer, then arrest", "Follow them home", "Wave them on"], "Over the limit. Arrested before anyone got hurt."),
+    ("Burglar alarm", ["jeweler", "exchange", "office"],
+     ["Secure the building and check every room", "Run in alone, yelling", "Wait for morning"], "False alarm. A raccoon."),
+    ("Fender bender", ["diner", "dealer", "fire"],
+     ["Take statements and write a report", "Arrest both drivers", "Leave, it's boring"], "Report filed. Nobody hurt."),
+    ("Lost kid", ["grocery", "ballpark", "university"],
+     ["Calm them down and find their parents", "Take them to the station and forget them", "Buy them a beer"],
+     "Reunited with Mom. Big hug for you."),
+]
+FIRE_CALLS = [
+    ("Structure fire", ["apartments", "diner", "hardware", "florist", "petshop", "studio", "office"], "spray",
+     "Fire knocked down. Nobody hurt."),
+    ("Kitchen fire", ["diner", "grocery"], "spray", "Out in time. Chef Bean owes you a burger."),
+    ("Car fire", ["dealer", "casino", "ballpark"], "spray", "The car's toast, but the fire's out."),
+    ("Cat stuck in a tree", ["petshop", "chapel", "university"],
+     ["Raise the ladder and grab the cat", "Hose the cat down", "Shake the tree"], "Mr. Whiskers is safe. Mostly grateful."),
+    ("Medical emergency", ["gym", "chapel", "casino", "bowl"],
+     ["Start CPR and call the ambulance", "Offer them a cookie", "Wait and see"], "Pulse is back! They're going to make it."),
+    ("Gas leak", ["apartments", "grocery", "office"],
+     ["Evacuate and shut off the gas", "Light a match to find it", "Open a window and leave"], "Leak sealed. Building safe."),
+]
+PATROL_CALLS = 4
 DUTY_NAMES = {
     "speedtrap": "Radar speed trap on Main Street", "chase": "Foot chase downtown", "lineup": "Suspect lineup",
     "dispatch": "Running dispatch", "parking": "Parking enforcement",
@@ -40,7 +80,7 @@ def dept_of(gs) -> str | None:
 
 def duty_today(gs, dept: str) -> str:
     """A different duty every day (the list rotates, so tomorrow is never the same as today)."""
-    duties = DEPTS[dept]["duties"]
+    duties = SWAT_DUTIES if dept == "swat" else DEPTS[dept]["duties"]
     return duties[gs.day % len(duties)]
 
 
@@ -127,4 +167,48 @@ def after_shift(gs, perf: float | None) -> None:
 
 
 def uniform(gs) -> str:
+    if gs.job == "swat":
+        return "delta"                                  # dark tactical gear
     return {"police": "police", "fire": "fire"}.get(dept_of(gs) or "", "")
+
+
+# ---- SWAT -------------------------------------------------------------------------------
+def swat_missing(gs) -> list[str]:
+    from .traits import get
+    out = []
+    if gs.job not in ("police", "swat"):
+        out.append("be a Genitopia PD officer")
+    if gs.tenure.get("police", 0) < SWAT_TENURE:
+        out.append(f"{SWAT_TENURE} shifts on the force ({gs.tenure.get('police', 0)} so far)")
+    if gs.civic_rank.get("police", 0) < SWAT_RANK:
+        out.append(f"the rank of {DEPTS['police']['ranks'][SWAT_RANK]}")
+    if get(gs, "athletic") + get(gs, "power") < SWAT_FITNESS:
+        out.append(f"athleticism + strength of {SWAT_FITNESS} (yours: {get(gs, 'athletic') + get(gs, 'power')})")
+    return out
+
+
+def swat_can_try(gs) -> str | None:
+    if gs.job == "swat":
+        return "You're already on SWAT."
+    missing = swat_missing(gs)
+    if missing:
+        return "SWAT only takes veterans. You still need: " + "; ".join(missing) + "."
+    if gs.day - gs.swat_try_day < SWAT_RETRY_DAYS:
+        return f"You can retry selection on day {gs.swat_try_day + SWAT_RETRY_DAYS}."
+    return None
+
+
+def swat_selection_result(gs, perf: float) -> None:
+    gs.swat_try_day = gs.day
+    gs.adjust(energy=-25, hygiene=-25)
+    if perf >= SWAT_PASS:
+        gs.job, gs.shifts = "swat", 0
+        gs.adjust(mood=30)
+        gs.fame = min(30, gs.fame + 5)
+        gs.say(f"You PASSED SWAT selection ({int(perf * 100)}%)! Black gear, a battering ram and a pay bump. "
+               "Your rank and pension stay with the PD.")
+    else:
+        gs.adjust(mood=-12)
+        gs.say(f"SWAT selection: {int(perf * 100)}%. You needed {int(SWAT_PASS * 100)}%. Try again in "
+               f"{SWAT_RETRY_DAYS} days.")
+    gs.advance()

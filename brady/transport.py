@@ -109,9 +109,17 @@ def sell_car(gs) -> str | None:
     return None
 
 
+DUI_LEVEL = 40            # booze.drunk at or above this is "drunk": the cops can pull you over
+DUI_FINE = 500
+DUI_SUSPEND_DAYS = 5
+HOME_PARKING = (620, 660)
+
+
 def can_drive(gs) -> str | None:
     if not gs.car:
         return "You don't own a car. Stiff Ride Motors is down by the waterfront (take the bus!)."
+    if gs.license_until > gs.day:
+        return f"Your license is suspended until day {gs.license_until}. Take the bus."
     if insurance_lapsed(gs):
         return "Your car insurance lapsed. Pay it on your phone before you drive."
     if gs.money < GAS:
@@ -135,6 +143,56 @@ def drive(gs, dest_name: str) -> str | None:
         gs.adjust(mood=2 if car.charm < 10 else 5)
         gs.say(f"You drive your {car.name} to {dest_name}." + (" Heads turn." if car.charm >= 10 else ""))
     return None
+
+
+def start_drive(gs) -> str | None:
+    """Turn the key: gas money, and if you're drunk a chance the cops are waiting down the road."""
+    err = can_drive(gs)
+    if err:
+        return err
+    gs.money -= GAS
+    gs.car_trips += 1
+    if gs.drunk >= DUI_LEVEL:
+        gs.say("You probably shouldn't be driving right now...")
+    return None
+
+
+def dui_chance(gs) -> float:
+    """Chance of being pulled over on a drive (only when you're drunk)."""
+    if gs.drunk < DUI_LEVEL:
+        return 0.0
+    return 0.45 if gs.drunk < 70 else 0.7
+
+
+def fender_bender(gs) -> None:
+    pay = min(gs.money, DEDUCTIBLE)
+    gs.money -= pay
+    gs.adjust(mood=-8)
+    gs.say(f"CRUNCH. You clipped something. Insurance covers it, minus your ${pay} deductible.")
+
+
+def dui_arrest(gs) -> None:
+    """Pulled over drunk: a night in jail, a fine, a suspended license, pricier insurance, a record."""
+    gs.dui_count += 1
+    fine = min(gs.money, DUI_FINE * gs.dui_count)
+    gs.money -= fine
+    days = DUI_SUSPEND_DAYS * gs.dui_count
+    gs.license_until = gs.day + 1 + days
+    ins = next((b for b in gs.bills if b.key == "insurance"), None)
+    if ins:
+        ins.base = int(ins.base * 1.5)
+    gs.car_pos = None                                   # impounded, then towed home
+    gs.adjust(mood=-30, hygiene=-20)
+    gs.fame = max(0, gs.fame - 5)
+    gs.say(f"Officer Woody pulls you over. You fail the breathalyzer. Handcuffs. Mugshot. A night in the Genitopia "
+           f"PD holding cell. In the morning: ${fine} fine, license suspended {days} days, insurance up 50%."
+           + (f" That's DUI number {gs.dui_count}." if gs.dui_count > 1 else ""))
+    if gs.job in ("police", "swat"):
+        gs.say("Chief Hardwood takes your badge. \"A cop driving drunk? You're FIRED.\"")
+        gs.job, gs.shifts = None, 0
+    gs.advance(4 - gs.slot)                             # the night in jail
+    gs.drunk = 0
+    gs.hangover = True
 
 
 def repossess(gs) -> None:

@@ -89,6 +89,12 @@ class WarMixin:
     def mission_done(self, perf, hp):
         gs = self.gs
         perf = max(0.0, min(1.0, perf))
+        if self.m.get("selection"):                 # SWAT selection course
+            from . import civic
+            civic.swat_selection_result(gs, perf)
+            self.scene = "world"
+            self.after_action()
+            return
         if self.m.get("shift"):                     # a special forces training shift
             from . import jobs
             err = jobs.work(gs, perf)
